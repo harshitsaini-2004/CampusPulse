@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { createComplaint } from '../../services/complaintService';
+import { getEquipmentById, getEquipmentBySerial } from '../../services/equipmentService';
 import {
   FilePlus2,
   UploadCloud,
@@ -14,6 +15,7 @@ import {
   Loader2,
   ArrowLeft,
   CheckCircle2,
+  QrCode,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -29,6 +31,7 @@ export default function NewComplaintPage() {
   const [floor, setFloor] = useState('Ground Floor');
   const [room, setRoom] = useState('');
   const [equipmentId, setEquipmentId] = useState('');
+  const [linkedEquipment, setLinkedEquipment] = useState(null);
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -38,12 +41,52 @@ export default function NewComplaintPage() {
   // Pre-fill equipment ID if scanned from QR code in URL params
   useEffect(() => {
     const qEquipment = searchParams.get('equipmentId');
+    const qSerial = searchParams.get('serialNo');
     const qBuilding = searchParams.get('building');
+    const qFloor = searchParams.get('floor');
     const qRoom = searchParams.get('room');
+    const qName = searchParams.get('name');
 
     if (qEquipment) setEquipmentId(qEquipment);
     if (qBuilding) setBuilding(qBuilding);
+    if (qFloor) setFloor(qFloor);
     if (qRoom) setRoom(qRoom);
+
+    // If equipment ID or serial is available, query equipment details
+    const loadEquipment = async () => {
+      try {
+        let eq = null;
+        if (qEquipment) {
+          const res = await getEquipmentById(qEquipment);
+          eq = res.data.equipment;
+        } else if (qSerial) {
+          const res = await getEquipmentBySerial(qSerial);
+          eq = res.data.equipment;
+        }
+
+        if (eq) {
+          setLinkedEquipment(eq);
+          setEquipmentId(eq._id);
+          if (eq.location) {
+            if (eq.location.building) setBuilding(eq.location.building);
+            if (eq.location.floor) setFloor(eq.location.floor);
+            if (eq.location.room) setRoom(eq.location.room);
+          }
+          if (eq.type?.toLowerCase().includes('pc') || eq.type?.toLowerCase().includes('lab') || eq.type?.toLowerCase().includes('instrument')) {
+            setCategory('Lab Equipment');
+          }
+          if (!title) {
+            setTitle(`${eq.name} hardware issue (${eq.serialNo})`);
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load linked equipment details:', e);
+      }
+    };
+
+    if (qEquipment || qSerial) {
+      loadEquipment();
+    }
   }, [searchParams]);
 
   const categories = [
@@ -280,8 +323,41 @@ export default function NewComplaintPage() {
             </div>
           </div>
 
-          {/* Optional Equipment Reference */}
-          {equipmentId && (
+          {/* Scanned Equipment Banner */}
+          {linkedEquipment ? (
+            <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-start justify-between space-x-3">
+              <div className="flex items-start space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="font-bold text-sm text-slate-900">{linkedEquipment.name}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-200/80 text-indigo-900 uppercase">
+                      {linkedEquipment.type}
+                    </span>
+                  </div>
+                  <div className="text-xs text-indigo-700 font-mono mt-0.5">
+                    SERIAL: {linkedEquipment.serialNo}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1 flex items-center">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mr-1" />
+                    Location verified via QR scan: {linkedEquipment.location?.building}, {linkedEquipment.location?.room}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkedEquipment(null);
+                  setEquipmentId('');
+                }}
+                className="text-xs font-medium text-slate-400 hover:text-red-600"
+              >
+                Remove Tag
+              </button>
+            </div>
+          ) : equipmentId ? (
             <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-center justify-between">
               <span className="flex items-center">
                 <Cpu className="w-4 h-4 mr-1.5 text-indigo-600" />
@@ -295,7 +371,7 @@ export default function NewComplaintPage() {
                 Clear
               </button>
             </div>
-          )}
+          ) : null}
 
           {/* Description */}
           <div className="space-y-1">
@@ -381,3 +457,4 @@ export default function NewComplaintPage() {
     </div>
   );
 }
+

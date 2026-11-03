@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
-const { User, Complaint, initDefaultSLAs } = require('../models');
+const { User, Complaint, Equipment, initDefaultSLAs } = require('../models');
 const { connectDB, disconnectDB } = require('../config/db');
+const { generateQRCodeDataURL } = require('../services/qr.service');
 
 const seedUsers = [
   {
@@ -52,6 +53,61 @@ const runSeed = async () => {
         console.log(`[Seed] User already exists: ${userData.email} (${user.role})`);
       }
       userMap[user.role] = user;
+    }
+
+    // Seed equipment with QR codes
+    const eqCount = await Equipment.countDocuments();
+    if (eqCount === 0) {
+      console.log('[Seed] Seeding default campus equipment with QR codes...');
+      const sampleEquipment = [
+        {
+          name: 'Dell OptiPlex 7090 Desktop PC',
+          type: 'Desktop PC',
+          serialNo: 'DELL-CS-201-01',
+          location: {
+            building: 'Computer Science Block',
+            floor: '2nd Floor',
+            room: 'Lab 201',
+          },
+        },
+        {
+          name: 'Epson PowerLite 1080p Projector',
+          type: 'Projector',
+          serialNo: 'EPSON-PROJ-SH2',
+          location: {
+            building: 'Main Academic Block',
+            floor: 'Ground Floor',
+            room: 'Seminar Hall 2',
+          },
+        },
+        {
+          name: 'Blue Star 2-Ton Split Inverter AC',
+          type: 'Air Conditioner',
+          serialNo: 'AC-BS-L304',
+          location: {
+            building: 'Computer Science Block',
+            floor: '3rd Floor',
+            room: 'Lab 304',
+          },
+        },
+        {
+          name: 'Cisco Catalyst 24-Port Gigabit Switch',
+          type: 'Network Switch',
+          serialNo: 'CISCO-SW-RACK1',
+          location: {
+            building: 'Computer Science Block',
+            floor: '1st Floor',
+            room: 'Server Room',
+          },
+        },
+      ];
+
+      for (const eqData of sampleEquipment) {
+        const eq = new Equipment(eqData);
+        eq.qrCodeUrl = await generateQRCodeDataURL(eq);
+        await eq.save();
+        console.log(`[Seed] Seeded equipment: ${eq.name} (${eq.serialNo}) with QR Code`);
+      }
     }
 
     // Upsert sample complaints if collection is empty

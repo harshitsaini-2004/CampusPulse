@@ -37,3 +37,4 @@ export default function PriorityBadge({ priority, className = '' }) {
     </span>
   );
 }
+

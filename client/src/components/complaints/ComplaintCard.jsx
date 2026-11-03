@@ -130,3 +130,4 @@ export default function ComplaintCard({ complaint }) {
     </div>
   );
 }
+

@@ -13,6 +13,8 @@ import {
   FileText,
   PlusCircle,
   Users,
+  QrCode,
+  Layers,
 } from 'lucide-react';
 
 export default function Navbar({ dbStatus }) {
@@ -90,6 +92,13 @@ export default function Navbar({ dbStatus }) {
                 {role === 'student' && (
                   <>
                     <Link
+                      to="/student/scan-qr"
+                      className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
+                    >
+                      <QrCode className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+                      Scan QR
+                    </Link>
+                    <Link
                       to="/student/my-complaints"
                       className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
                     >
@@ -124,6 +133,13 @@ export default function Navbar({ dbStatus }) {
                     >
                       <FileText className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
                       All Issues
+                    </Link>
+                    <Link
+                      to="/admin/equipment"
+                      className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <Layers className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
+                      Equipment
                     </Link>
                     <Link
                       to="/admin/users"

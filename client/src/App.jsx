@@ -17,6 +17,7 @@ import UnauthorizedPage from './pages/UnauthorizedPage';
 import StudentDashboard from './pages/student/StudentDashboard';
 import NewComplaintPage from './pages/student/NewComplaintPage';
 import MyComplaintsPage from './pages/student/MyComplaintsPage';
+import ScanQRPage from './pages/student/ScanQRPage';
 
 import StaffDashboard from './pages/staff/StaffDashboard';
 import AssignedComplaintsPage from './pages/staff/AssignedComplaintsPage';
@@ -24,6 +25,7 @@ import AssignedComplaintsPage from './pages/staff/AssignedComplaintsPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagementPage from './pages/admin/UserManagementPage';
 import AllComplaintsPage from './pages/admin/AllComplaintsPage';
+import EquipmentManagerPage from './pages/admin/EquipmentManagerPage';
 
 import ComplaintDetailPage from './pages/complaints/ComplaintDetailPage';
 
@@ -108,6 +110,14 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/student/scan-qr"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'staff', 'admin']}>
+                    <ScanQRPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Staff Role Protected Routes */}
               <Route
@@ -149,6 +159,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <AllComplaintsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/equipment"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <EquipmentManagerPage />
                   </ProtectedRoute>
                 }
               />

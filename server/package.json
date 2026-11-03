@@ -24,6 +24,7 @@
     "morgan": "^1.10.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
+    "qrcode": "^1.5.4",
     "zod": "^3.24.1"
   },
   "devDependencies": {

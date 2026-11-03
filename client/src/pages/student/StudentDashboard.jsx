@@ -69,8 +69,15 @@ export default function StudentDashboard() {
             Report Issue
           </Link>
           <Link
-            to="/student/my-complaints"
+            to="/student/scan-qr"
             className="inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-500/40 hover:bg-indigo-500/60 border border-white/20 text-white font-medium text-sm transition-colors"
+          >
+            <QrCode className="w-4 h-4 mr-2" />
+            Scan Equipment QR
+          </Link>
+          <Link
+            to="/student/my-complaints"
+            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/40 border border-white/20 text-white font-medium text-sm transition-colors"
           >
             <FileText className="w-4 h-4 mr-2" />
             My Issues

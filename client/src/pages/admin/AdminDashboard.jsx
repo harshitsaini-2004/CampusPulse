@@ -161,18 +161,18 @@ export default function AdminDashboard() {
             </p>
           </Link>
 
-          <div
-            onClick={() => alert('Equipment & QR management will be active in Phase 4!')}
-            className="p-4 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors space-y-1"
+          <Link
+            to="/admin/equipment"
+            className="p-4 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors block space-y-1"
           >
             <span className="font-semibold text-slate-900 text-sm flex items-center">
               <Layers className="w-4 h-4 mr-1.5 text-amber-600" />
               Equipment & QR Manager
             </span>
             <p className="text-xs text-slate-500">
-              Generate downloadable equipment QR codes for lab systems & projectors (Phase 4).
+              Register lab hardware, generate high-res QR stickers, and track equipment problem reports.
             </p>
-          </div>
+          </Link>
         </div>
       </div>
     </div>

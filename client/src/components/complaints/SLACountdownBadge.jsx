@@ -70,3 +70,4 @@ export default function SLACountdownBadge({ slaDueAt, status, resolvedAt, classN
     </span>
   );
 }
+

@@ -45,3 +45,4 @@ export const addRemark = async (id, note) => {
 export const rateComplaint = async (id, rating, feedback) => {
   return await api.post(`/complaints/${id}/rate`, { rating, feedback });
 };
+
