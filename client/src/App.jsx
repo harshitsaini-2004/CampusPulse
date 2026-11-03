@@ -15,9 +15,17 @@ import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import UnauthorizedPage from './pages/UnauthorizedPage';
 
 import StudentDashboard from './pages/student/StudentDashboard';
+import NewComplaintPage from './pages/student/NewComplaintPage';
+import MyComplaintsPage from './pages/student/MyComplaintsPage';
+
 import StaffDashboard from './pages/staff/StaffDashboard';
+import AssignedComplaintsPage from './pages/staff/AssignedComplaintsPage';
+
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagementPage from './pages/admin/UserManagementPage';
+import AllComplaintsPage from './pages/admin/AllComplaintsPage';
+
+import ComplaintDetailPage from './pages/complaints/ComplaintDetailPage';
 
 export default function App() {
   const [dbStatus, setDbStatus] = useState(null);
@@ -65,12 +73,38 @@ export default function App() {
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
+              {/* Shared Protected Route: Complaint Detail */}
+              <Route
+                path="/complaints/:id"
+                element={
+                  <ProtectedRoute>
+                    <ComplaintDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+
               {/* Student Role Protected Routes */}
               <Route
                 path="/student/dashboard"
                 element={
                   <ProtectedRoute allowedRoles={['student']}>
                     <StudentDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student/new-complaint"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'admin']}>
+                    <NewComplaintPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student/my-complaints"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'admin']}>
+                    <MyComplaintsPage />
                   </ProtectedRoute>
                 }
               />
@@ -81,6 +115,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['staff', 'admin']}>
                     <StaffDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/staff/assigned-complaints"
+                element={
+                  <ProtectedRoute allowedRoles={['staff', 'admin']}>
+                    <AssignedComplaintsPage />
                   </ProtectedRoute>
                 }
               />
@@ -99,6 +141,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <UserManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/complaints"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AllComplaintsPage />
                   </ProtectedRoute>
                 }
               />

@@ -10,6 +10,8 @@ import {
   LogIn,
   UserPlus,
   LayoutDashboard,
+  FileText,
+  PlusCircle,
   Users,
 } from 'lucide-react';
 
@@ -78,20 +80,59 @@ export default function Navbar({ dbStatus }) {
               <>
                 <Link
                   to={getDashboardPath()}
-                  className="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                  className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
                   Dashboard
                 </Link>
 
-                {role === 'admin' && (
+                {/* Role Specific Nav Links */}
+                {role === 'student' && (
+                  <>
+                    <Link
+                      to="/student/my-complaints"
+                      className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-slate-50 transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
+                      My Issues
+                    </Link>
+                    <Link
+                      to="/student/new-complaint"
+                      className="inline-flex items-center px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-colors"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5 mr-1" />
+                      Report Issue
+                    </Link>
+                  </>
+                )}
+
+                {role === 'staff' && (
                   <Link
-                    to="/admin/users"
-                    className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                    to="/staff/assigned-complaints"
+                    className="inline-flex items-center px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors"
                   >
-                    <Users className="w-3.5 h-3.5 mr-1.5 text-indigo-500" />
-                    Users
+                    <Wrench className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
+                    Assigned Tasks
                   </Link>
+                )}
+
+                {role === 'admin' && (
+                  <>
+                    <Link
+                      to="/admin/complaints"
+                      className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+                      All Issues
+                    </Link>
+                    <Link
+                      to="/admin/users"
+                      className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <Users className="w-3.5 h-3.5 mr-1.5 text-indigo-500" />
+                      Users
+                    </Link>
+                  </>
                 )}
 
                 <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">

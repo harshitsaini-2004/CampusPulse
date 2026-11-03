@@ -29,3 +29,4 @@ router.put('/:id/role', restrictTo('admin'), validate(changeRoleSchema), changeU
 router.put('/:id/status', restrictTo('admin'), validate(toggleStatusSchema), toggleUserStatus);
 
 module.exports = router;
+

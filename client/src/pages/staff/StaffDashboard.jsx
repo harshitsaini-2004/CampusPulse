@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { Link } from 'react-router-dom';
+import { getAssignedComplaints } from '../../services/complaintService';
+import ComplaintCard from '../../components/complaints/ComplaintCard';
 import {
   Wrench,
   CheckCircle2,
@@ -8,10 +11,33 @@ import {
   AlertTriangle,
   ArrowRight,
   Sparkles,
+  Loader2,
 } from 'lucide-react';
 
 export default function StaffDashboard() {
   const { user } = useAuth();
+  const [complaints, setComplaints] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAssigned = async () => {
+      try {
+        const res = await getAssignedComplaints({ limit: 3 });
+        setComplaints(res.data.complaints);
+      } catch (err) {
+        console.error('Failed to load assigned complaints', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAssigned();
+  }, []);
+
+  const totalAssigned = complaints.length;
+  const inProgressCount = complaints.filter((c) => c.status === 'In Progress').length;
+  const resolvedCount = complaints.filter(
+    (c) => c.status === 'Resolved' || c.status === 'Closed'
+  ).length;
 
   return (
     <div className="py-8 space-y-8">
@@ -20,7 +46,7 @@ export default function StaffDashboard() {
         <div className="space-y-2">
           <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-medium">
             <Sparkles className="w-3.5 h-3.5 mr-1 text-amber-200" />
-            Staff Portal • Department: {user?.department || 'Maintenance'}
+            Staff Portal • {user?.department || 'Maintenance'}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight">
             Welcome, {user?.name}!
@@ -31,10 +57,13 @@ export default function StaffDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <span className="inline-flex items-center px-3.5 py-2 rounded-xl bg-white/20 text-white font-medium text-xs backdrop-blur-md">
-            <Wrench className="w-4 h-4 mr-1.5" />
-            Maintenance Team
-          </span>
+          <Link
+            to="/staff/assigned-complaints"
+            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-white text-amber-800 font-semibold text-xs shadow-sm hover:bg-amber-50 transition-colors"
+          >
+            <Wrench className="w-4 h-4 mr-1.5 text-amber-600" />
+            Open Work Orders
+          </Link>
         </div>
       </div>
 
@@ -45,26 +74,26 @@ export default function StaffDashboard() {
             <span className="text-xs font-semibold uppercase tracking-wider">Assigned to Me</span>
             <Wrench className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">0</div>
+          <div className="text-2xl font-bold text-slate-900">{totalAssigned}</div>
           <span className="text-[11px] text-slate-400">Complaints in queue</span>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Overdue / Warning</span>
-            <AlertTriangle className="w-4 h-4 text-red-500" />
+            <span className="text-xs font-semibold uppercase tracking-wider">In Progress</span>
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">0</div>
-          <span className="text-[11px] text-red-600 font-medium">Near SLA breach</span>
+          <div className="text-2xl font-bold text-slate-900">{inProgressCount}</div>
+          <span className="text-[11px] text-amber-600 font-medium">Currently servicing</span>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Resolved Today</span>
+            <span className="text-xs font-semibold uppercase tracking-wider">Resolved</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">0</div>
-          <span className="text-[11px] text-emerald-600 font-medium">Resolution proof uploaded</span>
+          <div className="text-2xl font-bold text-slate-900">{resolvedCount}</div>
+          <span className="text-[11px] text-emerald-600 font-medium">Resolution proof saved</span>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
@@ -73,20 +102,42 @@ export default function StaffDashboard() {
             <CalendarCheck className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl font-bold text-slate-900">0</div>
-          <span className="text-[11px] text-slate-400">Lab & hall requests</span>
+          <span className="text-[11px] text-slate-400">Pending review (Phase 6)</span>
         </div>
       </div>
 
-      <div className="p-6 rounded-3xl bg-amber-50/50 border border-amber-200 flex items-start space-x-4">
-        <div className="w-10 h-10 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <CheckCircle2 className="w-5 h-5" />
+      {/* Assigned Tasks Preview */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Urgent Tasks in Queue</h2>
+            <p className="text-xs text-slate-500">Sorted by SLA countdown deadline</p>
+          </div>
+          <Link
+            to="/staff/assigned-complaints"
+            className="text-xs font-semibold text-amber-600 hover:text-amber-800 flex items-center"
+          >
+            View Full Queue <ArrowRight className="w-3.5 h-3.5 ml-1" />
+          </Link>
         </div>
-        <div className="space-y-1">
-          <h3 className="font-bold text-slate-900">Staff RBAC Verified</h3>
-          <p className="text-xs text-slate-600">
-            Your staff privileges are loaded. You have access to assigned complaints queue, status lifecycle updates, and facility booking approvals.
-          </p>
-        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center">
+            <Loader2 className="w-4 h-4 mr-2 animate-spin text-amber-600" />
+            Loading assigned tasks...
+          </div>
+        ) : complaints.length === 0 ? (
+          <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 shadow-xs space-y-2">
+            <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
+            <p className="text-xs text-slate-500">No pending tasks assigned to you right now.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {complaints.map((c) => (
+              <ComplaintCard key={c._id} complaint={c} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

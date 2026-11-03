@@ -38,3 +38,4 @@ router.put('/update-profile', protect, validate(updateProfileSchema), updateProf
 router.put('/update-password', protect, validate(updatePasswordSchema), updatePassword);
 
 module.exports = router;
+

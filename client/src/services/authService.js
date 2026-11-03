@@ -35,3 +35,4 @@ export const updateProfile = async (profileData) => {
 export const updatePassword = async (passwordData) => {
   return await api.put('/auth/update-password', passwordData);
 };
+

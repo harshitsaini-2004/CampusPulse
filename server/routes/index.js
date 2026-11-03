@@ -2,6 +2,7 @@ const express = require('express');
 const healthRoutes = require('./health.routes');
 const authRoutes = require('./auth.routes');
 const userRoutes = require('./user.routes');
+const complaintRoutes = require('./complaint.routes');
 const ApiResponse = require('../utils/apiResponse');
 
 const router = express.Router();
@@ -10,33 +11,28 @@ const router = express.Router();
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/complaints', complaintRoutes);
 
 // Phase roadmap status endpoint
 router.get('/', (req, res) => {
   return ApiResponse.success(res, 'Welcome to CampusPulse REST API v1', {
     version: '1.0.0',
-    phase: 'Phase 2: Authentication & RBAC Active',
+    phase: 'Phase 3: Complaint Module, Uploads & Timeline Active',
     endpoints: {
       health: '/api/v1/health',
-      auth: {
-        register: 'POST /api/v1/auth/register',
-        login: 'POST /api/v1/auth/login',
-        logout: 'POST /api/v1/auth/logout',
-        refreshToken: 'POST /api/v1/auth/refresh-token',
-        me: 'GET /api/v1/auth/me',
-        forgotPassword: 'POST /api/v1/auth/forgot-password',
-        resetPassword: 'POST /api/v1/auth/reset-password/:token',
-        updateProfile: 'PUT /api/v1/auth/update-profile',
-        updatePassword: 'PUT /api/v1/auth/update-password',
+      auth: '/api/v1/auth (Register, Login, Refresh, Password Reset)',
+      users: '/api/v1/users (RBAC Management)',
+      complaints: {
+        create: 'POST /api/v1/complaints (with photo upload max 5MB)',
+        list: 'GET /api/v1/complaints (search, filter, pagination)',
+        myComplaints: 'GET /api/v1/complaints/my-complaints',
+        assignedToMe: 'GET /api/v1/complaints/assigned-to-me (Staff)',
+        detail: 'GET /api/v1/complaints/:id',
+        assign: 'PUT /api/v1/complaints/:id/assign (Admin)',
+        updateStatus: 'PUT /api/v1/complaints/:id/status (Staff/Admin)',
+        remark: 'POST /api/v1/complaints/:id/remark',
+        rate: 'POST /api/v1/complaints/:id/rate (Student 1-5 stars)',
       },
-      users: {
-        list: 'GET /api/v1/users (Admin)',
-        createStaff: 'POST /api/v1/users/create-staff (Admin)',
-        getUser: 'GET /api/v1/users/:id',
-        changeRole: 'PUT /api/v1/users/:id/role (Admin)',
-        toggleStatus: 'PUT /api/v1/users/:id/status (Admin)',
-      },
-      complaints: '/api/v1/complaints (Phase 3)',
       equipment: '/api/v1/equipment (Phase 4)',
       resources: '/api/v1/resources (Phase 6)',
       bookings: '/api/v1/bookings (Phase 6)',

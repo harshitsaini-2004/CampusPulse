@@ -76,3 +76,4 @@ const sendPasswordResetEmail = async (toEmail, resetToken, userName = 'Student')
 module.exports = {
   sendPasswordResetEmail,
 };
+
