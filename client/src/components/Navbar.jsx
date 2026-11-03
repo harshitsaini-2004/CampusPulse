@@ -1,12 +1,60 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Activity, ShieldCheck, Database } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import {
+  Activity,
+  Shield,
+  Wrench,
+  GraduationCap,
+  LogOut,
+  LogIn,
+  UserPlus,
+  LayoutDashboard,
+  Users,
+} from 'lucide-react';
 
 export default function Navbar({ dbStatus }) {
-  const isConnected = dbStatus?.isConnected;
+  const { user, isAuthenticated, role, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  const getDashboardPath = () => {
+    if (role === 'admin') return '/admin/dashboard';
+    if (role === 'staff') return '/staff/dashboard';
+    return '/student/dashboard';
+  };
+
+  const getRoleBadge = () => {
+    if (role === 'admin') {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800">
+          <Shield className="w-3 h-3 mr-1 text-indigo-600" />
+          Admin
+        </span>
+      );
+    }
+    if (role === 'staff') {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+          <Wrench className="w-3 h-3 mr-1 text-amber-600" />
+          Staff
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+        <GraduationCap className="w-3 h-3 mr-1 text-emerald-600" />
+        Student
+      </span>
+    );
+  };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo & Branding */}
@@ -24,33 +72,69 @@ export default function Navbar({ dbStatus }) {
             </div>
           </Link>
 
-          {/* Quick Health Status Indicator */}
-          <div className="flex items-center space-x-4">
-            <div className="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
-              <Database className="w-3.5 h-3.5 text-slate-500" />
-              <span>MongoDB:</span>
-              <span
-                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                  isConnected
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full mr-1 ${
-                    isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                  }`}
-                />
-                {isConnected ? 'Connected' : 'Standby / Local'}
-              </span>
-            </div>
+          {/* Navigation Items */}
+          <div className="flex items-center space-x-3">
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to={getDashboardPath()}
+                  className="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+                  Dashboard
+                </Link>
 
-            <div className="flex items-center space-x-2">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-                <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-                Phase 1 Active
-              </span>
-            </div>
+                {role === 'admin' && (
+                  <Link
+                    to="/admin/users"
+                    className="hidden md:inline-flex items-center px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+                  >
+                    <Users className="w-3.5 h-3.5 mr-1.5 text-indigo-500" />
+                    Users
+                  </Link>
+                )}
+
+                <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
+                  <div className="text-right hidden sm:block">
+                    <div className="text-xs font-bold text-slate-900 leading-tight">
+                      {user?.name}
+                    </div>
+                    <div className="flex items-center justify-end mt-0.5">
+                      {getRoleBadge()}
+                    </div>
+                  </div>
+
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+                    {user?.name?.charAt(0).toUpperCase() || 'U'}
+                  </div>
+
+                  <button
+                    onClick={handleLogout}
+                    title="Sign Out"
+                    className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5 mr-1 text-slate-500" />
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-200 transition-colors"
+                >
+                  <UserPlus className="w-3.5 h-3.5 mr-1" />
+                  Register
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

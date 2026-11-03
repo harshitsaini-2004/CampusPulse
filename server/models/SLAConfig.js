@@ -23,3 +23,4 @@ const slaConfigSchema = new mongoose.Schema(
 const SLAConfig = mongoose.model('SLAConfig', slaConfigSchema);
 
 module.exports = SLAConfig;
+

@@ -111,3 +111,4 @@ npm run test:server
 - [ ] **Phase 7: Socket.io Notifications (W9)** — Real-time live status updates.
 - [ ] **Phase 8: Analytics + Heatmap + CSV Export (W10-11)** — Leaflet problem hotspot map, Recharts, CSV reports.
 - [ ] **Phase 9: Tests, Seed Data, README & Deployment (W12)** — Full integration tests, mock campus data seed script, cloud deployment.
+

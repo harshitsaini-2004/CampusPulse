@@ -39,3 +39,4 @@ server/uploads/*
 # macOS metadata
 .DS_Store
 Thumbs.db
+

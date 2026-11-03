@@ -145,3 +145,4 @@ complaintSchema.index({ 'location.building': 1, 'location.room': 1 });
 const Complaint = mongoose.model('Complaint', complaintSchema);
 
 module.exports = Complaint;
+

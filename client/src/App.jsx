@@ -1,55 +1,130 @@
 import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './routes/ProtectedRoute';
+
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+
 import LandingPage from './pages/LandingPage';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import UnauthorizedPage from './pages/UnauthorizedPage';
+
+import StudentDashboard from './pages/student/StudentDashboard';
+import StaffDashboard from './pages/staff/StaffDashboard';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import UserManagementPage from './pages/admin/UserManagementPage';
 
 export default function App() {
   const [dbStatus, setDbStatus] = useState(null);
 
   return (
-    <Router>
-      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 4000,
-            style: {
-              background: '#1e293b',
-              color: '#fff',
-              fontSize: '14px',
-              borderRadius: '10px',
-            },
-          }}
-        />
+    <AuthProvider>
+      <Router>
+        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 selection:bg-indigo-500 selection:text-white">
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              duration: 4000,
+              style: {
+                background: '#0f172a',
+                color: '#f8fafc',
+                fontSize: '13px',
+                borderRadius: '12px',
+                padding: '12px 16px',
+                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.2)',
+              },
+              success: {
+                iconTheme: {
+                  primary: '#10b981',
+                  secondary: '#0f172a',
+                },
+              },
+              error: {
+                iconTheme: {
+                  primary: '#ef4444',
+                  secondary: '#0f172a',
+                },
+              },
+            }}
+          />
 
-        <Navbar dbStatus={dbStatus} />
+          <Navbar dbStatus={dbStatus} />
 
-        <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-          <Routes>
-            <Route path="/" element={<LandingPage onStatusUpdate={setDbStatus} />} />
-            {/* Additional routes will be mounted in Phase 2+ */}
-            <Route
-              path="*"
-              element={
-                <div className="py-20 text-center space-y-4">
-                  <h2 className="text-3xl font-bold text-slate-800">Page Not Found</h2>
-                  <p className="text-slate-500">The requested page does not exist.</p>
-                  <a
-                    href="/"
-                    className="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
-                  >
-                    Return Home
-                  </a>
-                </div>
-              }
-            />
-          </Routes>
-        </main>
+          <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<LandingPage onStatusUpdate={setDbStatus} />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+              <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-        <Footer />
-      </div>
-    </Router>
+              {/* Student Role Protected Routes */}
+              <Route
+                path="/student/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <StudentDashboard />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Staff Role Protected Routes */}
+              <Route
+                path="/staff/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['staff', 'admin']}>
+                    <StaffDashboard />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Admin Role Protected Routes */}
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <UserManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Catch-all 404 */}
+              <Route
+                path="*"
+                element={
+                  <div className="py-20 text-center space-y-4">
+                    <h2 className="text-3xl font-bold text-slate-800">Page Not Found</h2>
+                    <p className="text-slate-500 text-sm">The requested URL does not exist.</p>
+                    <a
+                      href="/"
+                      className="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 text-white font-medium text-sm hover:bg-indigo-700 transition-colors"
+                    >
+                      Return to Home
+                    </a>
+                  </div>
+                }
+              />
+            </Routes>
+          </main>
+
+          <Footer />
+        </div>
+      </Router>
+    </AuthProvider>
   );
 }

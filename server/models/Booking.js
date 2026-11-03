@@ -62,3 +62,4 @@ bookingSchema.index({ resource: 1, date: 1, startTime: 1, endTime: 1 });
 const Booking = mongoose.model('Booking', bookingSchema);
 
 module.exports = Booking;
+

@@ -47,3 +47,4 @@ ApiError.unauthorized = (message = 'Unauthorized: Access token missing or invali
   new ApiError(401, message);
 
 module.exports = ApiError;
+
