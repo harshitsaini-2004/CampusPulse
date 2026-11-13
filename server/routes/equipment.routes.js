@@ -29,18 +29,18 @@ router.get('/:id/qr', downloadEquipmentQR);
 // 2. Admin Management
 router.post(
   '/',
-  restrictTo('admin'),
+  restrictTo('admin', 'subadmin'),
   validate(createEquipmentSchema),
   createEquipment
 );
 
 router.put(
   '/:id',
-  restrictTo('admin'),
+  restrictTo('admin', 'subadmin'),
   validate(updateEquipmentSchema),
   updateEquipment
 );
 
-router.delete('/:id', restrictTo('admin'), deleteEquipment);
+router.delete('/:id', restrictTo('admin', 'subadmin'), deleteEquipment);
 
 module.exports = router;

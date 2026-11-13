@@ -4,20 +4,11 @@ const env = require('../config/env');
 /**
  * Generates QR code target payload/URL for an equipment item.
  * Direct complaint URL format:
- * ${CLIENT_URL}/student/new-complaint?equipmentId=...&serialNo=...&building=...&floor=...&room=...
+ * ${CLIENT_URL}/student/new-complaint?equipmentId=...
  */
 const getEquipmentQRUrl = (equipment) => {
   const baseUrl = env.CLIENT_URL || 'http://localhost:5173';
-  const params = new URLSearchParams({
-    equipmentId: equipment._id.toString(),
-    serialNo: equipment.serialNo,
-    name: equipment.name,
-    type: equipment.type,
-    building: equipment.location?.building || '',
-    floor: equipment.location?.floor || '',
-    room: equipment.location?.room || '',
-  });
-
+  const params = new URLSearchParams({ equipmentId: equipment._id.toString() });
   return `${baseUrl}/student/new-complaint?${params.toString()}`;
 };
 

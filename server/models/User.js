@@ -27,7 +27,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['student', 'staff', 'admin'],
+        values: ['student', 'staff', 'subadmin', 'admin'],
         message: '{VALUE} is not a valid role',
       },
       default: 'student',
@@ -40,8 +40,8 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      trim: true,
       default: '',
+      match: [/^(?:[6-9]\d{9})?$/, 'Please enter a valid 10-digit Indian mobile number.'],
     },
     isActive: {
       type: Boolean,
@@ -103,4 +103,3 @@ userSchema.methods.createPasswordResetToken = function () {
 const User = mongoose.model('User', userSchema);
 
 module.exports = User;
-

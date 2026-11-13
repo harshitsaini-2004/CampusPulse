@@ -9,6 +9,7 @@ import {
 } from '../../services/complaintService';
 import { getAllUsers } from '../../services/userService';
 import { useAuth } from '../../context/AuthContext';
+import { assetUrl } from '../../utils/assetUrl';
 
 import StatusBadge from '../../components/complaints/StatusBadge';
 import PriorityBadge from '../../components/complaints/PriorityBadge';
@@ -253,11 +254,11 @@ export default function ComplaintDetailPage() {
               Attached Proof Photo:
             </span>
             <div
-              onClick={() => setLightboxImage(complaint.image)}
+              onClick={() => setLightboxImage(assetUrl(complaint.image))}
               className="relative w-48 h-32 rounded-2xl overflow-hidden border border-slate-200 cursor-pointer group shadow-sm"
             >
               <img
-                src={complaint.image}
+                src={assetUrl(complaint.image)}
                 alt="Issue attachment"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
@@ -657,7 +658,7 @@ export default function ComplaintDetailPage() {
         >
           <div className="relative max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl shadow-2xl">
             <img
-              src={lightboxImage}
+              src={assetUrl(lightboxImage)}
               alt="Full size view"
               className="w-full h-full object-contain"
             />
@@ -673,4 +674,3 @@ export default function ComplaintDetailPage() {
     </div>
   );
 }
-

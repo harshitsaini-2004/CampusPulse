@@ -5,8 +5,9 @@ const {
   getUserById,
   changeUserRole,
   toggleUserStatus,
+  deleteUser,
 } = require('../controllers/user.controller');
-const { protect, restrictTo } = require('../middleware/auth.middleware');
+const { protect, restrictTo, requireMainAdmin } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate');
 const {
   createStaffSchema,
@@ -22,11 +23,11 @@ router.use(protect);
 // Self or admin can view profile
 router.get('/:id', getUserById);
 
-// Admin-only management routes
-router.get('/', restrictTo('admin'), getAllUsers);
+// Main Admin mutations and read-only admin/subadmin user management
+router.get('/', restrictTo('admin', 'subadmin'), getAllUsers);
 router.post('/create-staff', restrictTo('admin'), validate(createStaffSchema), createStaffOrAdmin);
-router.put('/:id/role', restrictTo('admin'), validate(changeRoleSchema), changeUserRole);
+router.put('/:id/role', restrictTo('admin', 'subadmin'), validate(changeRoleSchema), changeUserRole);
 router.put('/:id/status', restrictTo('admin'), validate(toggleStatusSchema), toggleUserStatus);
+router.delete('/:id', requireMainAdmin, deleteUser);
 
 module.exports = router;
-

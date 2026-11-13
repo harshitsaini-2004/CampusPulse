@@ -15,7 +15,11 @@ const timelineItemSchema = new mongoose.Schema(
     by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
+    },
+    isSystem: {
+      type: Boolean,
+      default: false,
     },
     at: {
       type: Date,
@@ -88,6 +92,10 @@ const complaintSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    imagePublicId: {
+      type: String,
+      default: null,
+    },
     equipment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Equipment',
@@ -114,6 +122,10 @@ const complaintSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    lastEscalatedAt: {
+      type: Date,
+      default: null,
     },
     timeline: [timelineItemSchema],
     rating: {
@@ -145,4 +157,3 @@ complaintSchema.index({ 'location.building': 1, 'location.room': 1 });
 const Complaint = mongoose.model('Complaint', complaintSchema);
 
 module.exports = Complaint;
-

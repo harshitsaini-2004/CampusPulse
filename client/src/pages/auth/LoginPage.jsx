@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { LogIn, Mail, Lock, Eye, EyeOff, Loader2, UserCheck, Shield, Wrench } from 'lucide-react';
+import PWAInstallPrompt from '../../components/PWAInstallPrompt';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const location = useLocation();
 
   const redirectPath = location.state?.from?.pathname;
+  const showDemoLogin = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGIN === 'true';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,7 +29,7 @@ export default function LoginPage() {
       if (redirectPath) {
         navigate(redirectPath, { replace: true });
       } else {
-        if (loggedInUser.role === 'admin') navigate('/admin/dashboard', { replace: true });
+        if (loggedInUser.role === 'admin' || loggedInUser.role === 'subadmin') navigate('/admin/dashboard', { replace: true });
         else if (loggedInUser.role === 'staff') navigate('/staff/dashboard', { replace: true });
         else navigate('/student/dashboard', { replace: true });
       }
@@ -60,6 +62,7 @@ export default function LoginPage() {
           <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto shadow-sm">
             <LogIn className="w-6 h-6" />
           </div>
+          <PWAInstallPrompt />
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Sign in to CampusPulse</h2>
           <p className="text-xs text-slate-500">
             Access your role-based student, staff, or admin workspace
@@ -67,7 +70,7 @@ export default function LoginPage() {
         </div>
 
         {/* Demo Credentials Quick-Fill (Examiner / Dev convenience) */}
-        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+        {showDemoLogin && <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
             Demo Credentials (Quick Test)
           </span>
@@ -97,7 +100,7 @@ export default function LoginPage() {
               Admin
             </button>
           </div>
-        </div>
+        </div>}
 
         {errorMessage && (
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
@@ -183,4 +186,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

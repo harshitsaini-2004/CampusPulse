@@ -40,3 +40,4 @@ module.exports = {
   updateEquipmentSchema,
   equipmentTypes,
 };
+

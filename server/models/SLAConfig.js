@@ -14,6 +14,11 @@ const slaConfigSchema = new mongoose.Schema(
       required: [true, 'SLA hours are required'],
       min: [1, 'SLA duration must be at least 1 hour'],
     },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -23,4 +28,3 @@ const slaConfigSchema = new mongoose.Schema(
 const SLAConfig = mongoose.model('SLAConfig', slaConfigSchema);
 
 module.exports = SLAConfig;
-

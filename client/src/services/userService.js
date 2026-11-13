@@ -20,3 +20,6 @@ export const toggleUserStatus = async (id, isActive) => {
   return await api.put(`/users/${id}/status`, { isActive });
 };
 
+export const deleteUser = async (id) => {
+  return await api.delete(`/users/${id}`);
+};

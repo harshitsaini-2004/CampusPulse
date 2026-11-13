@@ -3,11 +3,15 @@ const ApiResponse = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
 const asyncHandler = require('../utils/asyncHandler');
 const env = require('../config/env');
+const mongoose = require('mongoose');
+const escapeRegex = require('../utils/escapeRegex');
+const { notify } = require('../services/notification.service');
+const { removeUploadedImage } = require('../middleware/upload');
 
 /**
  * Calculate SLA due date based on priority
  */
-const calculateSLADueDate = async (priority) => {
+const calculateSLADueDate = async (priority, baseDate = new Date()) => {
   let hours = env.SLA_HOURS[priority];
 
   // Try finding custom hours configured in SLAConfig collection
@@ -21,7 +25,7 @@ const calculateSLADueDate = async (priority) => {
   }
 
   if (!hours) hours = 72; // default 3 days
-  return new Date(Date.now() + hours * 60 * 60 * 1000);
+  return new Date(new Date(baseDate).getTime() + hours * 60 * 60 * 1000);
 };
 
 /**
@@ -55,6 +59,7 @@ const createComplaint = asyncHandler(async (req, res, next) => {
   }
 
   if (!parsedLocation.building || !parsedLocation.floor || !parsedLocation.room) {
+    if (req.file?.path) await removeUploadedImage(req.file.path, req.file.cloudinaryPublicId);
     return next(
       ApiError.badRequest(
         'Location details incomplete: building, floor, and room are required'
@@ -75,7 +80,9 @@ const createComplaint = asyncHandler(async (req, res, next) => {
   const slaDueAt = await calculateSLADueDate(priority);
 
   // File upload path
-  const image = req.file ? `/uploads/${req.file.filename}` : null;
+  const image = req.file
+    ? (req.file.cloudinaryUrl || `/uploads/${req.file.filename}`)
+    : null;
 
   // Initial timeline record
   const initialTimeline = [
@@ -95,6 +102,7 @@ const createComplaint = asyncHandler(async (req, res, next) => {
     status: 'Open',
     location: parsedLocation,
     image,
+    imagePublicId: req.file?.cloudinaryPublicId || null,
     equipment: validEquipmentId,
     createdBy: req.user._id,
     slaDueAt,
@@ -103,6 +111,16 @@ const createComplaint = asyncHandler(async (req, res, next) => {
   });
 
   await complaint.save();
+
+  const admins = await User.find(
+    { role: { $in: ['admin', 'subadmin'] }, isActive: true },
+    '_id'
+  );
+  await notify(admins.map((admin) => admin._id), {
+    message: `New complaint "${complaint.title}" was submitted.`,
+    type: 'complaint_update',
+    link: `/complaints/${complaint._id}`,
+  });
 
   // Populate creator info
   await complaint.populate('createdBy', 'name email department');
@@ -141,32 +159,38 @@ const getComplaints = asyncHandler(async (req, res) => {
   // Students only see their own complaints
   if (req.user.role === 'student') {
     query.createdBy = req.user._id;
-  } else if (req.user.role === 'staff' && assignedToMe === 'true') {
+  } else if (
+    (req.user.role === 'staff' || req.user.role === 'subadmin') &&
+    assignedToMe === 'true'
+  ) {
     query.assignedTo = req.user._id;
   } else if (assignedTo) {
     query.assignedTo = assignedTo;
   }
 
-  if (createdBy && req.user.role === 'admin') {
+  if (createdBy && (req.user.role === 'admin' || req.user.role === 'subadmin')) {
     query.createdBy = createdBy;
   }
 
   if (status) query.status = status;
   if (category) query.category = category;
   if (priority) query.priority = priority;
-  if (building) query['location.building'] = { $regex: building, $options: 'i' };
+  if (building) query['location.building'] = { $regex: escapeRegex(building), $options: 'i' };
 
   if (search) {
     query.$or = [
-      { title: { $regex: search, $options: 'i' } },
-      { description: { $regex: search, $options: 'i' } },
-      { 'location.room': { $regex: search, $options: 'i' } },
-      { 'location.building': { $regex: search, $options: 'i' } },
+      { title: { $regex: escapeRegex(search), $options: 'i' } },
+      { description: { $regex: escapeRegex(search), $options: 'i' } },
+      { 'location.room': { $regex: escapeRegex(search), $options: 'i' } },
+      { 'location.building': { $regex: escapeRegex(search), $options: 'i' } },
     ];
   }
 
-  const pageNum = parseInt(page, 10) || 1;
-  const limitNum = parseInt(limit, 10) || 10;
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+  const safeSortBy = ['createdAt', 'updatedAt', 'priority', 'status', 'slaDueAt', 'title'].includes(sortBy)
+    ? sortBy
+    : 'createdAt';
   const skip = (pageNum - 1) * limitNum;
   const sortDirection = sortOrder === 'asc' ? 1 : -1;
 
@@ -175,7 +199,7 @@ const getComplaints = asyncHandler(async (req, res) => {
       .populate('createdBy', 'name email department phone')
       .populate('assignedTo', 'name email department phone')
       .populate('equipment', 'name type serialNo')
-      .sort({ [sortBy]: sortDirection })
+      .sort({ [safeSortBy]: sortDirection })
       .skip(skip)
       .limit(limitNum),
     Complaint.countDocuments(query),
@@ -198,18 +222,38 @@ const getComplaints = asyncHandler(async (req, res) => {
  * @access  Protected
  */
 const getMyComplaints = asyncHandler(async (req, res) => {
-  const page = parseInt(req.query.page, 10) || 1;
-  const limit = parseInt(req.query.limit, 10) || 10;
+  const { status, search } = req.query;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
   const skip = (page - 1) * limit;
+  const query = { createdBy: req.user._id };
+
+  if (status) query.status = status;
+  if (search) {
+    const matchingEquipment = await Equipment.find({
+      $or: [
+        { name: { $regex: escapeRegex(search), $options: 'i' } },
+        { serialNo: { $regex: escapeRegex(search), $options: 'i' } },
+      ],
+    }).select('_id');
+
+    query.$or = [
+      { title: { $regex: escapeRegex(search), $options: 'i' } },
+      { description: { $regex: escapeRegex(search), $options: 'i' } },
+      { 'location.building': { $regex: escapeRegex(search), $options: 'i' } },
+      { 'location.room': { $regex: escapeRegex(search), $options: 'i' } },
+      { equipment: { $in: matchingEquipment.map((equipment) => equipment._id) } },
+    ];
+  }
 
   const [complaints, total] = await Promise.all([
-    Complaint.find({ createdBy: req.user._id })
+    Complaint.find(query)
       .populate('assignedTo', 'name email department')
       .populate('equipment', 'name type serialNo')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),
-    Complaint.countDocuments({ createdBy: req.user._id }),
+    Complaint.countDocuments(query),
   ]);
 
   return ApiResponse.success(res, 'My complaints retrieved', {
@@ -283,6 +327,112 @@ const getComplaintById = asyncHandler(async (req, res, next) => {
   return ApiResponse.success(res, 'Complaint details retrieved', { complaint });
 });
 
+const assertComplaintId = (id, next) => {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    next(ApiError.badRequest('Invalid complaint ID'));
+    return false;
+  }
+  return true;
+};
+
+const assertComplaintMutationAccess = (complaint, req, next) => {
+  if (
+    req.user.role !== 'student' &&
+    req.user.role !== 'subadmin' &&
+    req.user.role !== 'admin'
+  ) {
+    next(ApiError.forbidden('Only the complaint owner or an administrator can modify this complaint'));
+    return false;
+  }
+
+  if (
+    req.user.role === 'student' &&
+    complaint.createdBy.toString() !== req.user._id.toString()
+  ) {
+    next(ApiError.forbidden('You are not authorized to modify this complaint'));
+    return false;
+  }
+
+  if (req.user.role === 'student' && ['Resolved', 'Closed'].includes(complaint.status)) {
+    next(ApiError.badRequest(`Cannot modify a complaint with status "${complaint.status}"`));
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * @route   PUT /api/v1/complaints/:id
+ * @desc    Update editable complaint details
+ * @access  Protected (Owner Student, Admin)
+ */
+const updateComplaint = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+  if (!assertComplaintId(id, next)) return;
+
+  const complaint = await Complaint.findById(id);
+  if (!complaint) return next(ApiError.notFound('Complaint not found'));
+  if (!assertComplaintMutationAccess(complaint, req, next)) return;
+
+  const { title, description, category, priority, building, floor, room } = req.body;
+  const previousPriority = complaint.priority;
+  if (title !== undefined) complaint.title = title;
+  if (description !== undefined) complaint.description = description;
+  if (category !== undefined) complaint.category = category;
+  if (priority !== undefined) complaint.priority = priority;
+  if (building !== undefined) complaint.location.building = building;
+  if (floor !== undefined) complaint.location.floor = floor;
+  if (room !== undefined) complaint.location.room = room;
+  if (priority !== undefined && priority !== previousPriority) {
+    complaint.slaDueAt = await calculateSLADueDate(priority, complaint.createdAt);
+    complaint.timeline.push({
+      status: complaint.status,
+      note: `Priority changed from ${previousPriority} to ${priority}, SLA recalculated`,
+      by: req.user._id,
+    });
+  }
+
+  if (req.file) {
+    await removeUploadedImage(complaint.image, complaint.imagePublicId);
+    complaint.image = req.file.cloudinaryUrl || `/uploads/${req.file.filename}`;
+    complaint.imagePublicId = req.file.cloudinaryPublicId || null;
+  }
+
+  complaint.timeline.push({
+    status: complaint.status,
+    note: `Complaint details updated by ${req.user.role}`,
+    by: req.user._id,
+    at: new Date(),
+  });
+
+  await complaint.save();
+  await complaint.populate([
+    { path: 'createdBy', select: 'name email department phone' },
+    { path: 'assignedTo', select: 'name email department phone' },
+    { path: 'equipment', select: 'name type serialNo' },
+  ]);
+
+  return ApiResponse.success(res, 'Complaint updated successfully', { complaint });
+});
+
+/**
+ * @route   DELETE /api/v1/complaints/:id
+ * @desc    Delete a complaint without touching related records
+ * @access  Protected (Owner Student, Admin)
+ */
+const deleteComplaint = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+  if (!assertComplaintId(id, next)) return;
+
+  const complaint = await Complaint.findById(id);
+  if (!complaint) return next(ApiError.notFound('Complaint not found'));
+  if (!assertComplaintMutationAccess(complaint, req, next)) return;
+
+  await removeUploadedImage(complaint.image, complaint.imagePublicId);
+  await Complaint.deleteOne({ _id: complaint._id });
+  return ApiResponse.success(res, 'Complaint deleted successfully');
+});
+
 /**
  * @route   PUT /api/v1/complaints/:id/assign
  * @desc    Admin assigns complaint to a staff member
@@ -300,8 +450,8 @@ const assignComplaint = asyncHandler(async (req, res, next) => {
   if (!complaint) return next(ApiError.notFound('Complaint not found'));
   if (!staff) return next(ApiError.notFound('Staff user not found'));
 
-  if (staff.role !== 'staff' && staff.role !== 'admin') {
-    return next(ApiError.badRequest('Complaints can only be assigned to Staff or Admin accounts'));
+  if (staff.role !== 'staff' && staff.role !== 'subadmin' && staff.role !== 'admin') {
+    return next(ApiError.badRequest('Complaints can only be assigned to Staff, Subadmin, or Admin accounts'));
   }
 
   complaint.assignedTo = staff._id;
@@ -317,6 +467,11 @@ const assignComplaint = asyncHandler(async (req, res, next) => {
   });
 
   await complaint.save();
+  await notify([staff._id, complaint.createdBy], {
+    message: `Complaint "${complaint.title}" was assigned to ${staff.name}.`,
+    type: 'complaint_update',
+    link: `/complaints/${complaint._id}`,
+  });
   await complaint.populate([
     { path: 'assignedTo', select: 'name email department phone' },
     { path: 'timeline.by', select: 'name email role' },
@@ -336,10 +491,29 @@ const updateComplaintStatus = asyncHandler(async (req, res, next) => {
 
   const complaint = await Complaint.findById(id);
   if (!complaint) return next(ApiError.notFound('Complaint not found'));
+  if (req.user.role === 'staff' && (!complaint.assignedTo || complaint.assignedTo.toString() !== req.user._id.toString())) {
+    return next(ApiError.forbidden('Staff can only update assigned complaints'));
+  }
+  const transitions = {
+    Open: ['Assigned', 'In Progress'],
+    Assigned: ['In Progress', 'Resolved'],
+    'In Progress': ['Resolved'],
+    Resolved: ['In Progress', 'Closed'],
+    Escalated: ['In Progress', 'Resolved'],
+    Closed: [],
+  };
+  if (!transitions[complaint.status]?.includes(status)) {
+    return next(ApiError.badRequest(`Cannot change status from "${complaint.status}" to "${status}"`));
+  }
+  if (req.user.role === 'staff' && ['Closed', 'Escalated'].includes(status)) {
+    return next(ApiError.forbidden('Staff cannot set Closed or Escalated status'));
+  }
 
   // If new photo proof uploaded during resolution
   if (req.file) {
-    complaint.image = `/uploads/${req.file.filename}`;
+    await removeUploadedImage(complaint.image, complaint.imagePublicId);
+    complaint.image = req.file.cloudinaryUrl || `/uploads/${req.file.filename}`;
+    complaint.imagePublicId = req.file.cloudinaryPublicId || null;
   }
 
   complaint.status = status;
@@ -347,6 +521,7 @@ const updateComplaintStatus = asyncHandler(async (req, res, next) => {
   if (status === 'Resolved' && !complaint.resolvedAt) {
     complaint.resolvedAt = new Date();
   }
+  if (status === 'In Progress') complaint.resolvedAt = null;
 
   const timelineNote = note
     ? `${note}${req.file ? ' (Resolution photo attached)' : ''}`
@@ -360,6 +535,11 @@ const updateComplaintStatus = asyncHandler(async (req, res, next) => {
   });
 
   await complaint.save();
+  await notify([complaint.createdBy], {
+    message: `Complaint "${complaint.title}" status changed to ${status}.`,
+    type: 'complaint_update',
+    link: `/complaints/${complaint._id}`,
+  });
   await complaint.populate('timeline.by', 'name email role');
 
   return ApiResponse.success(res, `Complaint status updated to ${status}`, { complaint });
@@ -376,6 +556,11 @@ const addRemark = asyncHandler(async (req, res, next) => {
 
   const complaint = await Complaint.findById(id);
   if (!complaint) return next(ApiError.notFound('Complaint not found'));
+  const canRemark =
+    ['staff', 'subadmin', 'admin'].includes(req.user.role) ||
+    complaint.createdBy.toString() === req.user._id.toString() ||
+    complaint.assignedTo?.toString() === req.user._id.toString();
+  if (!canRemark) return next(ApiError.forbidden('You are not authorized to add a remark'));
 
   complaint.timeline.push({
     status: complaint.status,
@@ -385,6 +570,16 @@ const addRemark = asyncHandler(async (req, res, next) => {
   });
 
   await complaint.save();
+  await notify(
+    [complaint.createdBy, complaint.assignedTo].filter(
+      (userId) => userId && userId.toString() !== req.user._id.toString()
+    ),
+    {
+      message: `A new remark was added to complaint "${complaint.title}".`,
+      type: 'complaint_update',
+      link: `/complaints/${complaint._id}`,
+    }
+  );
   await complaint.populate('timeline.by', 'name email role');
 
   return ApiResponse.success(res, 'Remark added to complaint timeline', { complaint });
@@ -401,6 +596,9 @@ const rateComplaint = asyncHandler(async (req, res, next) => {
 
   const complaint = await Complaint.findById(id);
   if (!complaint) return next(ApiError.notFound('Complaint not found'));
+  if (complaint.rating !== null && complaint.rating !== undefined) {
+    return next(ApiError.conflict('This complaint has already been rated'));
+  }
 
   // Must be the student who created the complaint
   if (complaint.createdBy.toString() !== req.user._id.toString()) {
@@ -430,6 +628,11 @@ const rateComplaint = asyncHandler(async (req, res, next) => {
   });
 
   await complaint.save();
+  await notify([complaint.assignedTo], {
+    message: `Complaint "${complaint.title}" received a ${rating}/5 rating.`,
+    type: 'complaint_update',
+    link: `/complaints/${complaint._id}`,
+  });
   await complaint.populate('timeline.by', 'name email role');
 
   return ApiResponse.success(res, 'Thank you! Your rating and feedback have been recorded.', {
@@ -443,9 +646,10 @@ module.exports = {
   getMyComplaints,
   getAssignedComplaints,
   getComplaintById,
+  updateComplaint,
+  deleteComplaint,
   assignComplaint,
   updateComplaintStatus,
   addRemark,
   rateComplaint,
 };
-

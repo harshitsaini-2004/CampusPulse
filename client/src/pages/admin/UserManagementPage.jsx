@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import {
   getAllUsers,
   createStaffOrAdmin,
   changeUserRole,
   toggleUserStatus,
+  deleteUser,
 } from '../../services/userService';
 import {
   Users,
@@ -22,10 +24,16 @@ import {
   Building,
   Mail,
   Lock,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { getMobileValidationMessage, sanitizeMobileNumber } from '../../utils/phoneValidation';
 
 export default function UserManagementPage() {
+  const { user, role } = useAuth();
+  const isMainAdmin = role === 'admin' && user?.email?.toLowerCase() === 'admin@campuspulse.edu';
+  const isSubadmin = role === 'subadmin';
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -44,6 +52,9 @@ export default function UserManagementPage() {
     phone: '',
   });
   const [creatingUser, setCreatingUser] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -90,10 +101,17 @@ export default function UserManagementPage() {
 
   const handleCreateStaff = async (e) => {
     e.preventDefault();
+    const currentPhoneError = modalData.phone
+      ? getMobileValidationMessage(modalData.phone)
+      : 'Mobile number must contain exactly 10 digits.';
+    if (currentPhoneError) {
+      setPhoneError(currentPhoneError);
+      return;
+    }
     setCreatingUser(true);
     try {
       await createStaffOrAdmin(modalData);
-      toast.success(`${modalData.role === 'admin' ? 'Admin' : 'Staff'} account created successfully`);
+      toast.success(`${modalData.role === 'subadmin' ? 'Subadmin' : 'Staff'} account created successfully`);
       setIsModalOpen(false);
       setModalData({
         name: '',
@@ -103,11 +121,28 @@ export default function UserManagementPage() {
         department: 'Electrical Maintenance',
         phone: '',
       });
+      setPhoneError('');
       fetchUsers();
     } catch (err) {
       toast.error(err.friendlyMessage || 'Failed to create user');
     } finally {
       setCreatingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!selectedUser) return;
+
+    setDeletingUser(true);
+    try {
+      await deleteUser(selectedUser._id);
+      toast.success('User account deleted successfully');
+      setSelectedUser(null);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.friendlyMessage || 'Failed to delete user');
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -125,6 +160,13 @@ export default function UserManagementPage() {
           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
             <Wrench className="w-3 h-3 mr-1" />
             Staff
+          </span>
+        );
+      case 'subadmin':
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-800">
+            <Shield className="w-3 h-3 mr-1" />
+            Subadmin
           </span>
         );
       default:
@@ -159,13 +201,15 @@ export default function UserManagementPage() {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md shadow-indigo-200 transition-colors"
-          >
-            <UserPlus className="w-4 h-4 mr-2" />
-            Create Staff / Admin
-          </button>
+          {isMainAdmin && (
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md shadow-indigo-200 transition-colors"
+            >
+              <UserPlus className="w-4 h-4 mr-2" />
+              Create Staff / Subadmin
+            </button>
+          )}
         </div>
       </div>
 
@@ -192,7 +236,8 @@ export default function UserManagementPage() {
             <option value="">All Roles</option>
             <option value="student">Student</option>
             <option value="staff">Staff</option>
-            <option value="admin">Admin</option>
+            <option value="admin">Main Admin</option>
+            <option value="subadmin">Subadmin</option>
           </select>
         </div>
       </div>
@@ -232,43 +277,89 @@ export default function UserManagementPage() {
                       <div className="font-semibold text-slate-900">{u.name}</div>
                       <div className="text-xs text-slate-400">{u.email}</div>
                     </td>
-                    <td className="px-6 py-4">{getRoleBadge(u.role)}</td>
+                    <td className="px-6 py-4">
+                      {getRoleBadge(u.role)}
+                      {u.email?.toLowerCase() === 'admin@campuspulse.edu' && (
+                        <span className="mt-1 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          Main Admin - Protected
+                        </span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-xs font-medium text-slate-700">
                       {u.department || 'General'}
                     </td>
                     <td className="px-6 py-4 text-xs text-slate-500">{u.phone || '—'}</td>
                     <td className="px-6 py-4">
-                      <button
-                        onClick={() => handleStatusToggle(u._id, u.isActive)}
-                        className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                      {u.email?.toLowerCase() === 'admin@campuspulse.edu' || !isMainAdmin ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                          {u.email?.toLowerCase() === 'admin@campuspulse.edu' || u.isActive ? 'Active' : 'Deactivated'}
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleStatusToggle(u._id, u.isActive)}
+                          className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium transition-colors ${
                           u.isActive
                             ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                             : 'bg-red-50 text-red-700 hover:bg-red-100'
-                        }`}
-                      >
-                        {u.isActive ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                            Active
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="w-3.5 h-3.5 mr-1 text-red-600" />
-                            Deactivated
-                          </>
-                        )}
-                      </button>
+                          }`}
+                        >
+                          {u.isActive ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                              Active
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-3.5 h-3.5 mr-1 text-red-600" />
+                              Deactivated
+                            </>
+                          )}
+                        </button>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <select
-                        value={u.role}
-                        onChange={(e) => handleRoleChange(u._id, e.target.value)}
-                        className="text-xs font-medium rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-1 focus:ring-indigo-500"
-                      >
-                        <option value="student">Student</option>
-                        <option value="staff">Staff</option>
-                        <option value="admin">Admin</option>
-                      </select>
+                      <div className="inline-flex items-center gap-2">
+                      {u.email?.toLowerCase() === 'admin@campuspulse.edu' ? (
+                        <span className="text-xs text-slate-400">Protected</span>
+                      ) : (isMainAdmin && ['student', 'staff', 'subadmin'].includes(u.role)) ? (
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u._id, e.target.value)}
+                          className="text-xs font-medium rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="student">Student</option>
+                          <option value="staff">Staff</option>
+                          <option value="subadmin">Subadmin</option>
+                        </select>
+                      ) : (isSubadmin && ['student', 'staff'].includes(u.role)) ? (
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u._id, e.target.value)}
+                          className="text-xs font-medium rounded-lg border border-slate-200 bg-white px-2 py-1 focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="student">Student</option>
+                          <option value="staff">Staff</option>
+                        </select>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          {u.role === 'subadmin' && isSubadmin ? 'View only' : 'Protected'}
+                        </span>
+                      )}
+                      {isMainAdmin &&
+                        u.email?.toLowerCase() !== 'admin@campuspulse.edu' &&
+                        u._id?.toString() !== user?._id?.toString() && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedUser(u)}
+                            title={`Delete ${u.name}`}
+                            aria-label={`Delete ${u.name}`}
+                            className="inline-flex items-center rounded-lg border border-red-200 p-1.5 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -310,7 +401,7 @@ export default function UserManagementPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900 flex items-center">
                 <UserPlus className="w-5 h-5 mr-2 text-indigo-600" />
-                Create Staff or Admin Account
+                Create Staff or Subadmin Account
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -366,7 +457,7 @@ export default function UserManagementPage() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
                   >
                     <option value="staff">Staff</option>
-                    <option value="admin">Admin</option>
+                    <option value="subadmin">Subadmin</option>
                   </select>
                 </div>
 
@@ -383,15 +474,22 @@ export default function UserManagementPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">Phone</label>
+                <label className="block text-xs font-semibold text-slate-700">Phone *</label>
                 <input
                   type="tel"
                   value={modalData.phone}
-                  onChange={(e) => setModalData({ ...modalData, phone: e.target.value })}
+                  onChange={(e) => {
+                    const value = sanitizeMobileNumber(e.target.value);
+                    setModalData({ ...modalData, phone: value });
+                    setPhoneError(getMobileValidationMessage(value));
+                  }}
+                  inputMode="numeric"
+                  maxLength={10}
                   placeholder="9876543210"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
                 />
               </div>
+              {phoneError && <p className="text-xs text-red-600">{phoneError}</p>}
 
               <div className="pt-2 flex justify-end space-x-2">
                 <button
@@ -414,13 +512,73 @@ export default function UserManagementPage() {
                   ) : (
                     'Create Account'
                   )}
+
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {selectedUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-title"
+            className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 id="delete-user-title" className="text-lg font-bold text-slate-900">
+                  Delete User
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Are you sure you want to delete this user? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="font-semibold text-slate-900">{selectedUser.name}</div>
+              <div className="mt-1 text-xs text-slate-500">{selectedUser.email}</div>
+              <div className="mt-3">{getRoleBadge(selectedUser.role)}</div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedUser(null)}
+                disabled={deletingUser}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteUser}
+                disabled={deletingUser}
+                className="inline-flex items-center rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-50"
+              >
+                {deletingUser ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    Delete User
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

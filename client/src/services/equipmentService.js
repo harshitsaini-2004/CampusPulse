@@ -27,3 +27,7 @@ export const deleteEquipment = async (id) => {
 export const downloadEquipmentQRUrl = (id) => {
   return `/api/v1/equipment/${id}/qr`;
 };
+
+export const downloadEquipmentQR = async (id) => {
+  return await api.get(`/equipment/${id}/qr`, { responseType: 'blob' });
+};

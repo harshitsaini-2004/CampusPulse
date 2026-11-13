@@ -4,7 +4,7 @@ import {
   createEquipment,
   updateEquipment,
   deleteEquipment,
-  downloadEquipmentQRUrl,
+  downloadEquipmentQR,
 } from '../../services/equipmentService';
 import {
   Layers,
@@ -25,6 +25,28 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+
+const loadImage = (source) =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Unable to load QR image'));
+    image.src = source;
+  });
+
+const roundedRect = (context, x, y, width, height, radius) => {
+  context.beginPath();
+  if (typeof context.roundRect === 'function') {
+    context.roundRect(x, y, width, height, radius);
+  } else {
+    context.moveTo(x + radius, y);
+    context.arcTo(x + width, y, x + width, y + height, radius);
+    context.arcTo(x + width, y + height, x, y + height, radius);
+    context.arcTo(x, y + height, x, y, radius);
+    context.arcTo(x, y, x + width, y, radius);
+  }
+  context.closePath();
+};
 
 export default function EquipmentManagerPage() {
   const [equipmentList, setEquipmentList] = useState([]);
@@ -52,6 +74,7 @@ export default function EquipmentManagerPage() {
   // QR Sticker View Modal
   const [selectedEquipment, setSelectedEquipment] = useState(null);
   const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
+  const [qrAction, setQrAction] = useState('');
 
   const fetchEquipment = async () => {
     setLoading(true);
@@ -104,6 +127,92 @@ export default function EquipmentManagerPage() {
   const handleOpenStickerModal = (eq) => {
     setSelectedEquipment(eq);
     setIsStickerModalOpen(true);
+  };
+
+  const handleDownloadQR = async (equipment) => {
+    setQrAction(`download-${equipment._id}`);
+    let objectUrl = null;
+    try {
+      let qrSource = equipment.qrCodeUrl;
+      if (!qrSource) {
+        const qrBlob = await downloadEquipmentQR(equipment._id);
+        objectUrl = URL.createObjectURL(qrBlob);
+        qrSource = objectUrl;
+      }
+
+      const qrImage = await loadImage(qrSource);
+      const scale = 3;
+      const canvas = document.createElement('canvas');
+      canvas.width = 720 * scale;
+      canvas.height = 860 * scale;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Unable to prepare sticker image');
+      context.scale(scale, scale);
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, 720, 860);
+
+      context.strokeStyle = '#1e293b';
+      context.lineWidth = 5;
+      roundedRect(context, 4, 4, 712, 852, 28);
+      context.stroke();
+
+      context.fillStyle = '#0f172a';
+      context.textAlign = 'center';
+      context.font = '900 25px Arial, sans-serif';
+      context.fillText('CAMPUSPULSE – EQUIPMENT QR CODE', 360, 56);
+      context.strokeStyle = '#cbd5e1';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(54, 78);
+      context.lineTo(666, 78);
+      context.stroke();
+
+      context.fillStyle = '#475569';
+      context.font = '500 18px Arial, sans-serif';
+      context.fillText('Scan this QR code to report an issue.', 360, 108);
+
+      const qrSize = 490;
+      context.drawImage(qrImage, 115, 145, qrSize, qrSize);
+
+      context.strokeStyle = '#cbd5e1';
+      context.beginPath();
+      context.moveTo(54, 665);
+      context.lineTo(666, 665);
+      context.stroke();
+      context.fillStyle = '#0f172a';
+      context.font = '700 24px Arial, sans-serif';
+      context.fillText(equipment.name, 360, 708);
+      context.fillStyle = '#312e81';
+      context.font = '700 20px monospace';
+      context.fillText(`SERIAL: ${equipment.serialNo}`, 360, 742);
+      context.fillStyle = '#475569';
+      context.font = '500 18px Arial, sans-serif';
+      context.fillText(equipment.type, 360, 774);
+      context.font = '500 17px Arial, sans-serif';
+      context.fillText(
+        `${equipment.location?.building || ''} • ${equipment.location?.floor || ''} • Room ${equipment.location?.room || ''}`,
+        360,
+        808,
+      );
+
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => (result ? resolve(result) : reject(new Error('Unable to export sticker'))), 'image/png');
+      });
+      const stickerUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = stickerUrl;
+      link.download = `CampusPulse-QR-${equipment.serialNo}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(stickerUrl);
+      toast.success('QR code downloaded');
+    } catch (err) {
+      toast.error(err.friendlyMessage || err.message || 'Failed to download QR sticker');
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setQrAction('');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -289,15 +398,6 @@ export default function EquipmentManagerPage() {
                     </td>
 
                     <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenStickerModal(eq)}
-                        className="px-2.5 py-1 rounded-lg border border-indigo-200 hover:bg-indigo-50 text-indigo-700 text-xs font-semibold inline-flex items-center transition-colors"
-                      >
-                        <QrCode className="w-3.5 h-3.5 mr-1" />
-                        View QR
-                      </button>
-
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(eq)}
@@ -491,26 +591,17 @@ export default function EquipmentManagerPage() {
             </div>
 
             {/* Printable Label Card */}
-            <div
-              id="printable-qr-sticker"
-              className="bg-white border-2 border-slate-800 rounded-2xl p-5 text-center space-y-3 shadow-md"
-            >
+            <div id="printable-qr-sticker" className="printable-qr-sticker bg-white border-2 border-slate-800 rounded-2xl p-5 text-center space-y-3 shadow-md">
               <div className="border-b border-slate-300 pb-2">
                 <span className="text-[11px] font-black tracking-widest text-slate-900 uppercase block">
-                  CampusPulse • Asset Tracking
+                  CAMPUSPULSE – EQUIPMENT QR CODE
                 </span>
-                <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-wider block">
-                  Department of Campus Facilities
-                </span>
+                <span className="text-[10px] font-medium text-slate-600 block">Scan this QR code to report an issue.</span>
               </div>
 
               {/* QR Image */}
               <div className="flex justify-center py-1">
-                <img
-                  src={selectedEquipment.qrCodeUrl}
-                  alt="QR Code"
-                  className="w-48 h-48 object-contain"
-                />
+                <img src={selectedEquipment.qrCodeUrl} alt={`QR code for ${selectedEquipment.name}`} className="w-56 h-56 object-contain" />
               </div>
 
               <div className="space-y-0.5 border-t border-slate-300 pt-2 text-slate-800">
@@ -520,26 +611,24 @@ export default function EquipmentManagerPage() {
                 <div className="font-mono font-bold text-xs text-indigo-900">
                   SERIAL: {selectedEquipment.serialNo}
                 </div>
+                <div className="text-[11px] text-slate-600">{selectedEquipment.type}</div>
                 <div className="text-[11px] text-slate-600">
-                  {selectedEquipment.location?.building} • Room {selectedEquipment.location?.room}
+                  {selectedEquipment.location?.building} • {selectedEquipment.location?.floor} • Room {selectedEquipment.location?.room}
                 </div>
-              </div>
-
-              <div className="bg-slate-100 rounded-lg py-1 px-2 text-[10px] font-bold text-slate-700 tracking-wide uppercase">
-                Scan with CampusPulse to report issues
               </div>
             </div>
 
             {/* Action Buttons */}
             <div className="flex items-center justify-between pt-2">
-              <a
-                href={downloadEquipmentQRUrl(selectedEquipment._id)}
-                download={`QR-${selectedEquipment.serialNo}.png`}
-                className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+              <button
+                type="button"
+                onClick={() => handleDownloadQR(selectedEquipment)}
+                disabled={qrAction === `download-${selectedEquipment._id}`}
+                className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors disabled:opacity-50"
               >
-                <Download className="w-3.5 h-3.5 mr-1.5" />
-                Download PNG
-              </a>
+                {qrAction === `download-${selectedEquipment._id}` ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1.5" />}
+                Download QR
+              </button>
 
               <button
                 type="button"
@@ -547,7 +636,7 @@ export default function EquipmentManagerPage() {
                 className="inline-flex items-center px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-200 transition-colors"
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
-                Print Sticker
+                Print QR
               </button>
             </div>
           </div>

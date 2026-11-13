@@ -7,6 +7,7 @@ const {
   generateQRCodeBuffer,
   getEquipmentQRUrl,
 } = require('../services/qr.service');
+const escapeRegex = require('../utils/escapeRegex');
 
 /**
  * @route   POST /api/v1/equipment
@@ -58,18 +59,18 @@ const getAllEquipment = asyncHandler(async (req, res) => {
   const query = {};
 
   if (type) query.type = type;
-  if (building) query['location.building'] = { $regex: building, $options: 'i' };
+  if (building) query['location.building'] = { $regex: escapeRegex(building), $options: 'i' };
 
   if (search) {
     query.$or = [
-      { name: { $regex: search, $options: 'i' } },
-      { serialNo: { $regex: search, $options: 'i' } },
-      { 'location.room': { $regex: search, $options: 'i' } },
+      { name: { $regex: escapeRegex(search), $options: 'i' } },
+      { serialNo: { $regex: escapeRegex(search), $options: 'i' } },
+      { 'location.room': { $regex: escapeRegex(search), $options: 'i' } },
     ];
   }
 
-  const pageNum = parseInt(page, 10) || 1;
-  const limitNum = parseInt(limit, 10) || 15;
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 15));
   const skip = (pageNum - 1) * limitNum;
 
   const [equipmentList, total] = await Promise.all([
@@ -151,7 +152,7 @@ const downloadEquipmentQR = asyncHandler(async (req, res, next) => {
   res.setHeader('Content-Type', 'image/png');
   res.setHeader(
     'Content-Disposition',
-    `attachment; filename="CampusPulse-QR-${equipment.serialNo}.png"`
+    `attachment; filename="QR-${equipment.serialNo}.png"`
   );
 
   return res.send(qrBuffer);

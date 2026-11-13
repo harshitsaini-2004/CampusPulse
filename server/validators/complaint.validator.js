@@ -61,8 +61,21 @@ const addRemarkSchema = z.object({
   note: z.string().trim().min(1, 'Remark note cannot be empty'),
 });
 
+const updateComplaintSchema = z.object({
+  title: z.string().trim().min(5, 'Title must be at least 5 characters').max(150, 'Title cannot exceed 150 characters'),
+  description: z.string().trim().min(10, 'Description must be at least 10 characters long'),
+  category: z.enum(categories, {
+    errorMap: () => ({ message: `Category must be one of: ${categories.join(', ')}` }),
+  }),
+  priority: z.enum(priorities),
+  building: z.string().trim().min(1, 'Building is required'),
+  floor: z.string().trim().min(1, 'Floor is required'),
+  room: z.string().trim().min(1, 'Room or area number is required'),
+});
+
 module.exports = {
   createComplaintSchema,
+  updateComplaintSchema,
   updateStatusSchema,
   assignComplaintSchema,
   rateComplaintSchema,
@@ -71,4 +84,3 @@ module.exports = {
   priorities,
   statuses,
 };
-

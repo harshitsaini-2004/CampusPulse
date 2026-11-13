@@ -77,6 +77,11 @@ The server reads configuration from `server/.env`. A pre-configured development 
 ```bash
 cp .env.example server/.env
 ```
+The main administrator account is created only by `npm run seed`; public registration rejects
+the reserved admin address. Set `MAIN_ADMIN_EMAIL` for a different seeded address if needed.
+`SLA_ESCALATION_INTERVAL_HOURS` controls the minimum interval between escalation levels, and
+`EXPOSE_RESET_TOKEN=true` is intended only for local development. The client can set
+`VITE_API_ORIGIN` when uploaded image URLs are served by a separate API origin.
 
 ### 3. Install Dependencies
 ```bash
@@ -103,12 +108,11 @@ npm run test:server
 ## 📋 12-Week Roadmap Status
 
 - [x] **Phase 1: Setup and DB Connection (W1)** — Monorepo scaffolding, Express security middleware, Mongoose 7 models, Health diagnostic API, React+Vite Tailwind client, Jest test suite.
-- [ ] **Phase 2: Auth + RBAC (W2)** — JWT access token + refresh token in httpOnly cookie, password hashing, role-based protection.
-- [ ] **Phase 3: Complaint Module + Photo Upload + Timeline (W3-4)** — Multer 5MB upload, category/priority validation, audit trail.
-- [ ] **Phase 4: Equipment + QR Flow (W5)** — QR generation, print view, QR scan to pre-filled form.
-- [ ] **Phase 5: SLA Cron + Escalation + Email Alerts (W6)** — Hourly node-cron, Nodemailer notifications.
+- [x] **Phase 2: Auth + RBAC (W2)** — JWT access token + refresh token in httpOnly cookie, password hashing, role-based protection.
+- [x] **Phase 3: Complaint Module + Photo Upload + Timeline (W3-4)** — Multer 5MB upload, category/priority validation, audit trail.
+- [x] **Phase 4: Equipment + QR Flow (W5)** — QR generation, print view, QR scan to pre-filled form.
+- [x] **Phase 5: SLA Cron + Escalation + Email Alerts (W6)** — Hourly node-cron, Nodemailer and in-app notifications.
 - [ ] **Phase 6: Resource Booking with Overlap Prevention (W7-8)** — Conflict detection, calendar view, staff approvals.
-- [ ] **Phase 7: Socket.io Notifications (W9)** — Real-time live status updates.
+- [x] **Phase 7: Notifications (W9)** — Protected notification API, polling bell, and notification history.
 - [ ] **Phase 8: Analytics + Heatmap + CSV Export (W10-11)** — Leaflet problem hotspot map, Recharts, CSV reports.
-- [ ] **Phase 9: Tests, Seed Data, README & Deployment (W12)** — Full integration tests, mock campus data seed script, cloud deployment.
-
+- [x] **Phase 9: Tests, Seed Data, README & Deployment (W12)** — Integration tests, demo seed data, and documented API roadmap.

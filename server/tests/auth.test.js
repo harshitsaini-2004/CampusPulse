@@ -61,6 +61,19 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
   });
 
   describe('1. Registration Flow', () => {
+    it('rejects registration with the reserved Main Admin email', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'Imposter',
+          email: 'admin@campuspulse.edu',
+          password: 'Password123!',
+        });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.body.message).toMatch(/reserved/i);
+    });
+
     it('should register a new student and return access token + httpOnly cookie', async () => {
       const res = await request(app)
         .post('/api/v1/auth/register')
@@ -201,6 +214,7 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
 
   describe('5. Refresh Token & Logout', () => {
     it('should rotate access token via refresh token cookie', async () => {
+      const oldRefreshTokenCookie = refreshTokenCookie;
       const res = await request(app)
         .post('/api/v1/auth/refresh-token')
         .set('Cookie', refreshTokenCookie);
@@ -208,6 +222,12 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveProperty('accessToken');
+      refreshTokenCookie = res.headers['set-cookie'];
+
+      const reused = await request(app)
+        .post('/api/v1/auth/refresh-token')
+        .set('Cookie', oldRefreshTokenCookie);
+      expect(reused.statusCode).toBe(401);
     });
 
     it('should logout cleanly and clear refresh cookie', async () => {
@@ -217,6 +237,14 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
+    });
+
+    it('rejects refresh after logout', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/refresh-token')
+        .set('Cookie', refreshTokenCookie);
+
+      expect(res.statusCode).toBe(401);
     });
   });
 });

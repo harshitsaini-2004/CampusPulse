@@ -13,7 +13,8 @@
     "seed": "npm --prefix server run seed"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "keywords": [
     "campus-pulse",
@@ -27,4 +28,3 @@
   "author": "Harshit Saini",
   "license": "ISC"
 }
-

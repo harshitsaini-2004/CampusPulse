@@ -17,6 +17,16 @@ export const AuthProvider = ({ children }) => {
 
   // Initialize and check current session
   useEffect(() => {
+    const handleTokenRefresh = async () => {
+      setAccessToken(localStorage.getItem('cp_access_token'));
+      try {
+        const userRes = await getMe();
+        setUser(userRes.data.user);
+      } catch {
+        setUser(null);
+      }
+    };
+    window.addEventListener('cp:token-refreshed', handleTokenRefresh);
     const initAuth = async () => {
       const storedToken = localStorage.getItem('cp_access_token');
       if (storedToken) {
@@ -44,6 +54,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     initAuth();
+    return () => window.removeEventListener('cp:token-refreshed', handleTokenRefresh);
   }, []);
 
   const login = async (email, password) => {
@@ -122,4 +133,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

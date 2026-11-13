@@ -1,43 +1,56 @@
 import axios from 'axios';
+import toast from 'react-hot-toast';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  withCredentials: true, // Send httpOnly cookies (for refresh token)
+  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
   timeout: 15000,
 });
 
-// Request interceptor: attach bearer access token if present in localStorage or memory
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('cp_access_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+let refreshPromise = null;
 
-// Response interceptor: extract response payload or error message
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cp_access_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
 api.interceptors.response.use(
-  (response) => {
-    return response.data;
-  },
+  (response) => response.data,
   async (error) => {
-    // Standardize error message extraction
-    const message =
-      error.response?.data?.message ||
-      error.message ||
-      'An unexpected network error occurred';
-    
-    // Attach friendly message to the error object
+    const message = error.response?.data?.message || error.message || 'An unexpected network error occurred';
     error.friendlyMessage = message;
-    return Promise.reject(error);
+    const config = error.config;
+    const url = config?.url || '';
+    const shouldRefresh =
+      error.response?.status === 401 &&
+      !config?._retry &&
+      !/\/auth\/(login|register|refresh-token)/.test(url) &&
+      /expired|Invalid access token/i.test(message);
+
+    if (!shouldRefresh) return Promise.reject(error);
+    config._retry = true;
+    refreshPromise ||= api.post('/auth/refresh-token').then((response) => {
+      const token = response.data.accessToken;
+      localStorage.setItem('cp_access_token', token);
+      window.dispatchEvent(new Event('cp:token-refreshed'));
+      return token;
+    }).finally(() => {
+      refreshPromise = null;
+    });
+
+    try {
+      const token = await refreshPromise;
+      config.headers.Authorization = `Bearer ${token}`;
+      return api(config);
+    } catch (refreshError) {
+      localStorage.removeItem('cp_access_token');
+      toast.error('Session expired');
+      window.location.assign('/login');
+      return Promise.reject(refreshError);
+    }
   }
 );
 
 export default api;
-

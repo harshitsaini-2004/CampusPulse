@@ -15,6 +15,59 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
+const createProcessedImage = (file, mode) =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    const sourceUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      const sourceWidth = image.naturalWidth;
+      const sourceHeight = image.naturalHeight;
+      const crop = mode === 'crop'
+        ? {
+          x: Math.round(sourceWidth * 0.12),
+          y: Math.round(sourceHeight * 0.12),
+          width: Math.round(sourceWidth * 0.76),
+          height: Math.round(sourceHeight * 0.76),
+        }
+        : { x: 0, y: 0, width: sourceWidth, height: sourceHeight };
+      const maxDimension = mode === 'resize' ? 1400 : Math.max(crop.width, crop.height);
+      const scale = Math.min(1, maxDimension / Math.max(crop.width, crop.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(crop.width * scale));
+      canvas.height = Math.max(1, Math.round(crop.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        URL.revokeObjectURL(sourceUrl);
+        reject(new Error('Unable to prepare image for QR decoding'));
+        return;
+      }
+      context.drawImage(
+        image,
+        crop.x,
+        crop.y,
+        crop.width,
+        crop.height,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(sourceUrl);
+        if (!blob) {
+          reject(new Error('Unable to prepare image for QR decoding'));
+          return;
+        }
+        resolve(new File([blob], `qr-${mode}.png`, { type: 'image/png' }));
+      }, 'image/png');
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(sourceUrl);
+      reject(new Error('Unable to load QR image'));
+    };
+    image.src = sourceUrl;
+  });
+
 export default function ScanQRPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('camera'); // 'camera' or 'file'
@@ -34,86 +87,65 @@ export default function ScanQRPage() {
     };
   }, []);
 
-  // Handle successful scan string
   const handleDecodedText = async (decodedText) => {
     if (processing) return;
     setProcessing(true);
     setErrorMessage('');
 
     try {
-      // 1. If scanned text is a full URL containing query parameters
-      if (decodedText.includes('equipmentId=') || decodedText.includes('serialNo=')) {
-        try {
-          const url = new URL(decodedText);
-          const params = url.searchParams;
-          const equipmentId = params.get('equipmentId');
-          const serialNo = params.get('serialNo');
-          const building = params.get('building') || '';
-          const floor = params.get('floor') || '';
-          const room = params.get('room') || '';
-          const name = params.get('name') || '';
+      const payload = decodedText.trim();
+      const lookupKeys = [];
+      const addLookupKey = (key) => {
+        if (key && !lookupKeys.includes(key)) lookupKeys.push(key);
+      };
 
-          toast.success(`Equipment identified: ${name || serialNo}`);
-
-          // Stop scanner before navigation
-          if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
-            await html5QrCodeRef.current.stop();
-          }
-
-          navigate(
-            `/student/new-complaint?equipmentId=${equipmentId}&serialNo=${serialNo}&building=${encodeURIComponent(
-              building
-            )}&floor=${encodeURIComponent(floor)}&room=${encodeURIComponent(room)}`
-          );
-          return;
-        } catch (urlErr) {
-          // If not a valid full URL, fallback to param string extraction
-        }
-      }
-
-      // 2. If scanned text is JSON or serial string
-      let lookupKey = decodedText.trim();
       try {
-        const parsed = JSON.parse(decodedText);
-        if (parsed.id) lookupKey = parsed.id;
-        else if (parsed.serialNo) lookupKey = parsed.serialNo;
-      } catch (jsonErr) {
-        // Plain text serial or ID
+        const url = new URL(payload);
+        addLookupKey(url.searchParams.get('equipmentId'));
+        addLookupKey(url.searchParams.get('serialNo'));
+      } catch (urlError) {
+        // The QR may contain a plain serial number or JSON.
       }
 
-      // Query backend for equipment details
+      try {
+        const parsed = JSON.parse(payload);
+        addLookupKey(parsed.equipmentId || parsed.id || parsed._id);
+        addLookupKey(parsed.serialNo || parsed.serialNumber);
+      } catch (jsonError) {
+        // Continue with the plain decoded value.
+      }
+
+      addLookupKey(payload);
+
       let eqData = null;
-      try {
-        const res = await getEquipmentBySerial(lookupKey);
-        eqData = res.data.equipment;
-      } catch (err1) {
+      for (const lookupKey of lookupKeys) {
         try {
-          const res2 = await getEquipmentById(lookupKey);
-          eqData = res2.data.equipment;
-        } catch (err2) {
-          // Failed both lookups
+          const response = await getEquipmentById(lookupKey);
+          eqData = response.data.equipment;
+          break;
+        } catch (idError) {
+          try {
+            const response = await getEquipmentBySerial(lookupKey);
+            eqData = response.data.equipment;
+            break;
+          } catch (serialError) {
+            // Try the next supported identifier format.
+          }
         }
       }
 
       if (eqData) {
-        toast.success(`Identified: ${eqData.name} (${eqData.serialNo})`);
+        toast.success('Equipment identified successfully');
         if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
           await html5QrCodeRef.current.stop();
         }
-        navigate(
-          `/student/new-complaint?equipmentId=${eqData._id}&serialNo=${eqData.serialNo}&building=${encodeURIComponent(
-            eqData.location.building
-          )}&floor=${encodeURIComponent(eqData.location.floor)}&room=${encodeURIComponent(
-            eqData.location.room
-          )}`
-        );
+        const queryParams = new URLSearchParams({ equipmentId: eqData._id });
+        navigate(`/student/new-complaint?${queryParams.toString()}`);
       } else {
-        setErrorMessage(
-          `QR code detected ("${decodedText.slice(0, 40)}..."), but could not match any registered campus equipment.`
-        );
+        setErrorMessage('This equipment is not registered in CampusPulse.');
       }
     } catch (err) {
-      setErrorMessage(err.message || 'Error processing scanned QR code');
+      setErrorMessage('Unable to process this QR code. Please try again.');
     } finally {
       setProcessing(false);
     }
@@ -162,15 +194,34 @@ export default function ScanQRPage() {
     if (!file) return;
 
     setErrorMessage('');
-    setProcessing(true);
-
+    const decoder = new Html5Qrcode('file-qr-reader');
     try {
-      const html5QrCode = new Html5Qrcode('file-qr-reader');
-      const decodedText = await html5QrCode.scanFile(file, true);
+      const imageAttempts = [file];
+      for (const mode of ['resize', 'crop']) {
+        try {
+          imageAttempts.push(await createProcessedImage(file, mode));
+        } catch (preprocessError) {
+          // Keep the original image attempt available even if preprocessing fails.
+        }
+      }
+
+      let decodedText = null;
+      for (const imageAttempt of imageAttempts) {
+        try {
+          decodedText = await decoder.scanFile(imageAttempt, true);
+          if (decodedText) break;
+        } catch (decodeError) {
+          // Try the next image representation before reporting failure.
+        }
+      }
+
+      if (!decodedText) {
+        setErrorMessage('No valid equipment QR code found. Please upload the original QR image.');
+        return;
+      }
       await handleDecodedText(decodedText);
-    } catch (err) {
-      setErrorMessage('Could not find a valid QR code in this image. Please upload a clear photo.');
-      setProcessing(false);
+    } finally {
+      e.target.value = '';
     }
   };
 

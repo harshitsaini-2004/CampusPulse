@@ -11,25 +11,33 @@ const env = require('./config/env');
 const { connectDB, getDBStatus } = require('./config/db');
 const { initDefaultSLAs } = require('./models');
 const { apiLimiter } = require('./middleware/rateLimiter');
+const { startSLACron } = require('./jobs/slaEscalation.job');
+const ensureMainAdmin = require('./utils/ensureMainAdmin');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const apiRoutes = require('./routes');
 
 const app = express();
 const server = http.createServer(app);
+let slaTask;
 
 // 1. Security & Protection Middlewares
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
-      const allowedOrigins = [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'];
-      if (allowedOrigins.includes(origin) || env.NODE_ENV === 'development') {
+      const allowedOrigins = new Set(
+        [env.CLIENT_URL, ...env.CORS_ORIGINS].filter(Boolean)
+      );
+      if (allowedOrigins.has(origin)) {
         return callback(null, true);
       }
-      return callback(new Error('CORS policy: Not allowed by CORS'));
+      const error = new Error('Origin not allowed');
+      error.statusCode = 403;
+      return callback(error);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
@@ -55,7 +63,13 @@ app.use('/api', apiLimiter);
 
 // 5. Static files for uploads (Multer files in Phase 3)
 const uploadsPath = path.join(__dirname, 'uploads');
-app.use('/uploads', express.static(uploadsPath));
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (/\.(jpg|jpeg|png|webp|gif)$/i.test(req.path)) {
+    res.setHeader('Content-Disposition', 'inline');
+  }
+  next();
+}, express.static(uploadsPath));
 
 // 6. Mount API routes
 app.use('/api/v1', apiRoutes);
@@ -81,15 +95,17 @@ const startServer = async () => {
   try {
     // Attempt DB connection
     await connectDB();
+    await ensureMainAdmin();
     // Initialize default SLAs if DB is up
     await initDefaultSLAs().catch((err) =>
       console.warn('[Setup] Default SLA init skipped:', err.message)
     );
+    if (env.NODE_ENV !== 'test') slaTask = startSLACron();
   } catch (err) {
     console.warn('[Database] Initial connection attempt failed. Running in degraded state.');
   }
 
-  const PORT = env.PORT;
+  const PORT = Number(process.env.PORT) || env.PORT;
   server.listen(PORT, () => {
     console.log(`===============================================`);
     console.log(`  🚀 CampusPulse Server running on port ${PORT}`);
@@ -120,3 +136,4 @@ if (require.main === module) {
 
 module.exports = { app, server, startServer };
 
+  if (typeof slaTask?.stop === 'function') slaTask.stop();

@@ -1,12 +1,20 @@
 const mongoose = require('mongoose');
-const { User, Complaint, Equipment, initDefaultSLAs } = require('../models');
+const {
+  User,
+  Complaint,
+  Equipment,
+  Resource,
+  Booking,
+  Notification,
+  initDefaultSLAs,
+} = require('../models');
 const { connectDB, disconnectDB } = require('../config/db');
 const { generateQRCodeDataURL } = require('../services/qr.service');
 
 const seedUsers = [
   {
     name: 'Campus Administrator',
-    email: 'admin@campuspulse.edu',
+    email: process.env.MAIN_ADMIN_EMAIL || 'admin@campuspulse.edu',
     passwordHash: 'AdminPassword123!',
     role: 'admin',
     department: 'Campus Administration',
@@ -53,6 +61,27 @@ const runSeed = async () => {
         console.log(`[Seed] User already exists: ${userData.email} (${user.role})`);
       }
       userMap[user.role] = user;
+    }
+
+    if (await Resource.countDocuments() === 0) {
+      const resources = await Resource.insertMany([
+        { name: 'Computer Science Lab 201', type: 'Lab', location: { building: 'Computer Science Block', floor: '2nd Floor', room: 'Lab 201' }, capacity: 60 },
+        { name: 'Seminar Hall 2', type: 'Seminar Hall', location: { building: 'Main Academic Block', floor: 'Ground Floor', room: 'Seminar Hall 2' }, capacity: 180 },
+        { name: 'Conference Room A', type: 'Conference Room', location: { building: 'Administration Block', floor: '1st Floor', room: 'Conference A' }, capacity: 20 },
+      ]);
+      await Booking.insertMany([
+        { resource: resources[0]._id, user: userMap.student._id, date: new Date(Date.now() + 86400000), startTime: '10:00', endTime: '12:00', purpose: 'Project review', status: 'Approved', approvedBy: userMap.admin._id },
+        { resource: resources[1]._id, user: userMap.staff._id, date: new Date(Date.now() + 172800000), startTime: '14:00', endTime: '16:00', purpose: 'Maintenance briefing', status: 'Pending' },
+      ]);
+      console.log('[Seed] Seeded 3 resources and 2 sample bookings');
+    }
+
+    if (await Notification.countDocuments() === 0) {
+      await Notification.insertMany([
+        { user: userMap.student._id, message: 'Welcome to CampusPulse notifications.', type: 'system', link: '/notifications' },
+        { user: userMap.staff._id, message: 'Your assigned complaint queue is ready.', type: 'system', link: '/staff/assigned-complaints' },
+      ]);
+      console.log('[Seed] Seeded sample notifications');
     }
 
     // Seed equipment with QR codes

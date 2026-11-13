@@ -16,7 +16,7 @@ const generateTokens = (user) => {
   });
 
   const refreshToken = jwt.sign(
-    { id: user._id.toString() },
+    { id: user._id.toString(), jti: require('crypto').randomUUID() },
     env.JWT_REFRESH_SECRET,
     {
       expiresIn: env.JWT_REFRESH_EXPIRY,
@@ -34,7 +34,7 @@ const setRefreshTokenCookie = (res, refreshToken) => {
   const cookieOptions = {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
     path: '/',
   };
@@ -50,7 +50,7 @@ const clearRefreshTokenCookie = (res) => {
   res.clearCookie('refreshToken', {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     path: '/',
   });
 };
@@ -76,4 +76,3 @@ module.exports = {
   verifyAccessToken,
   verifyRefreshToken,
 };
-

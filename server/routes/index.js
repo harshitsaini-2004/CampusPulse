@@ -4,6 +4,8 @@ const authRoutes = require('./auth.routes');
 const userRoutes = require('./user.routes');
 const complaintRoutes = require('./complaint.routes');
 const equipmentRoutes = require('./equipment.routes');
+const slaRoutes = require('./sla.routes');
+const notificationRoutes = require('./notification.routes');
 const ApiResponse = require('../utils/apiResponse');
 
 const router = express.Router();
@@ -14,6 +16,8 @@ router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/complaints', complaintRoutes);
 router.use('/equipment', equipmentRoutes);
+router.use('/sla', slaRoutes);
+router.use('/notifications', notificationRoutes);
 
 // Phase roadmap status endpoint
 router.get('/', (req, res) => {
@@ -34,9 +38,23 @@ router.get('/', (req, res) => {
         update: 'PUT /api/v1/equipment/:id (Admin)',
         delete: 'DELETE /api/v1/equipment/:id (Admin)',
       },
+      sla: {
+        config: 'GET /api/v1/sla/config (view all SLA thresholds)',
+        update: 'PUT /api/v1/sla/config/:priority (Admin – update hours)',
+        stats: 'GET /api/v1/sla/stats (Admin/Subadmin – SLA metrics)',
+        status: 'GET /api/v1/sla/status (Admin/Subadmin – cron status)',
+        runNow: 'POST /api/v1/sla/run-now (Admin – trigger escalation manually)',
+      },
+      notifications: {
+        base: '/api/v1/notifications',
+        list: 'GET /api/v1/notifications',
+        unreadCount: 'GET /api/v1/notifications/unread-count',
+        markRead: 'PUT /api/v1/notifications/:id/read',
+        markAllRead: 'PUT /api/v1/notifications/read-all',
+        delete: 'DELETE /api/v1/notifications/:id',
+      },
       resources: '/api/v1/resources (Phase 6)',
       bookings: '/api/v1/bookings (Phase 6)',
-      notifications: '/api/v1/notifications (Phase 7)',
       analytics: '/api/v1/analytics (Phase 8)',
     },
   });

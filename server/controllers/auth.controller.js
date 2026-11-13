@@ -11,6 +11,7 @@ const {
 } = require('../services/token.service');
 const { sendPasswordResetEmail } = require('../services/email.service');
 const env = require('../config/env');
+const { MAIN_ADMIN_EMAIL } = require('../middleware/auth.middleware');
 
 /**
  * @route   POST /api/v1/auth/register
@@ -19,6 +20,13 @@ const env = require('../config/env');
  */
 const register = asyncHandler(async (req, res, next) => {
   const { name, email, password, department, phone } = req.body;
+
+  if (email.toLowerCase() === MAIN_ADMIN_EMAIL) {
+    return next(ApiError.conflict('The Main Admin email is reserved'));
+  }
+  if (!phone) {
+    return next(ApiError.badRequest('Mobile number must contain exactly 10 digits.'));
+  }
 
   // Check if user already exists
   const existingUser = await User.findOne({ email });
@@ -167,7 +175,7 @@ const refreshAccessToken = asyncHandler(async (req, res, next) => {
   }
 
   // Verify stored token matches for rotation / theft detection
-  if (user.refreshToken && user.refreshToken !== incomingRefreshToken) {
+  if (!user.refreshToken || user.refreshToken !== incomingRefreshToken) {
     clearRefreshTokenCookie(res);
     return next(
       ApiError.unauthorized('Refresh token mismatch. Please sign in again.')
@@ -228,7 +236,10 @@ const forgotPassword = asyncHandler(async (req, res, next) => {
   }
 
   // Return resetToken in development to facilitate quick testing without checking email server
-  const responseData = env.NODE_ENV === 'development' ? { resetToken, resetUrl: `${env.CLIENT_URL}/reset-password/${resetToken}` } : null;
+  const responseData =
+    env.NODE_ENV === 'development' && process.env.EXPOSE_RESET_TOKEN === 'true'
+      ? { resetToken, resetUrl: `${env.CLIENT_URL}/reset-password/${resetToken}` }
+      : null;
 
   return ApiResponse.success(
     res,
@@ -260,6 +271,7 @@ const resetPassword = asyncHandler(async (req, res, next) => {
 
   // Update password and clear reset fields
   user.passwordHash = password; // Pre-save hook will hash this
+  user.refreshToken = undefined; // Pre-save hook will hash this
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
 
@@ -320,6 +332,7 @@ const updatePassword = asyncHandler(async (req, res, next) => {
   }
 
   user.passwordHash = newPassword;
+  user.refreshToken = undefined;
   await user.save();
 
   return ApiResponse.success(res, 'Password changed successfully', null);
@@ -336,4 +349,3 @@ module.exports = {
   updateProfile,
   updatePassword,
 };
-

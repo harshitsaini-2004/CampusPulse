@@ -17,8 +17,14 @@ const errorHandler = (err, req, res, next) => {
 
   // If error is not an instance of ApiError, convert it
   if (!(error instanceof ApiError)) {
+    if (err.name === 'MulterError') {
+      error = new ApiError(
+        err.code === 'LIMIT_FILE_SIZE' ? 413 : 400,
+        err.code === 'LIMIT_FILE_SIZE' ? 'Image must be smaller than 5 MB' : 'Invalid upload'
+      );
+    }
     // 1. Mongoose Bad ObjectId (CastError)
-    if (err.name === 'CastError') {
+    else if (err.name === 'CastError') {
       const message = `Invalid ${err.path}: ${err.value}`;
       error = new ApiError(400, message);
     }
@@ -78,4 +84,3 @@ const errorHandler = (err, req, res, next) => {
 };
 
 module.exports = errorHandler;
-

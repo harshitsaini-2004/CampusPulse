@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { createComplaint } from '../../services/complaintService';
 import { getEquipmentById, getEquipmentBySerial } from '../../services/equipmentService';
 import {
   FilePlus2,
   UploadCloud,
+  Camera,
   X,
   AlertCircle,
   Clock,
@@ -35,6 +36,11 @@ export default function NewComplaintPage() {
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [capturedPhoto, setCapturedPhoto] = useState(null);
+  const [capturedPreview, setCapturedPreview] = useState(null);
+  const videoRef = useRef(null);
+  const cameraStreamRef = useRef(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -80,8 +86,10 @@ export default function NewComplaintPage() {
           }
         }
       } catch (e) {
-        console.warn('Failed to load linked equipment details:', e);
-      }
+  console.error('Failed to load linked equipment details:', e);
+  setError('Unable to verify scanned equipment. Please try scanning again.');
+  toast.error('Unable to load equipment details');
+}
     };
 
     if (qEquipment || qSerial) {
@@ -106,19 +114,146 @@ export default function NewComplaintPage() {
     { level: 'Low', time: '120 Hours (5 Days)', color: 'border-emerald-500 bg-emerald-50 text-emerald-700' },
   ];
 
+  const stopCamera = () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraOpen(false);
+  };
+
+  useEffect(() => () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current || !cameraStreamRef.current) return;
+    videoRef.current.srcObject = cameraStreamRef.current;
+    videoRef.current.play().catch(() => {
+      toast.error('Unable to start the camera preview. Please try again.');
+    });
+  }, [cameraOpen]);
+
+  const validateImage = (file) => {
+    const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const acceptedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+
+    if (!acceptedTypes.includes(file.type) && !acceptedExtensions.includes(extension)) {
+      toast.error('Please select a JPG, JPEG, PNG, or WEBP image');
+      return false;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File size exceeds the 5 MB limit');
+      return false;
+    }
+    return true;
+  };
+
+  const setSelectedImage = (file) => {
+    if (!validateImage(file)) return false;
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    return true;
+  };
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('File size exceeds 5 MB limit');
+      stopCamera();
+      setSelectedImage(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      stopCamera();
+      setSelectedImage(file);
+    }
+  };
+
+  const openCamera = async () => {
+    setError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error('Camera capture is not supported by this browser');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      });
+      cameraStreamRef.current = stream;
+      setCameraOpen(true);
+    } catch (cameraError) {
+      const message = cameraError.name === 'NotAllowedError'
+        ? 'Camera permission was denied. Please allow camera access and try again.'
+        : cameraError.name === 'NotFoundError'
+          ? 'No camera was found on this device.'
+          : 'Unable to access the camera. Please check your camera and try again.';
+      toast.error(message);
+      stopCamera();
+    }
+  };
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      toast.error('Camera is not ready yet. Please try again.');
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      toast.error('Unable to capture photo. Please try again.');
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        toast.error('Unable to capture photo. Please try again.');
         return;
       }
-      setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
+      const file = new File([blob], `complaint-photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      if (!validateImage(file)) return;
+      if (capturedPreview) URL.revokeObjectURL(capturedPreview);
+      setCapturedPhoto(file);
+      setCapturedPreview(URL.createObjectURL(file));
+      stopCamera();
+    }, 'image/jpeg', 0.92);
+  };
+
+  const retakePhoto = () => {
+    if (capturedPreview) URL.revokeObjectURL(capturedPreview);
+    setCapturedPhoto(null);
+    setCapturedPreview(null);
+    openCamera();
+  };
+
+  const useCapturedPhoto = () => {
+    if (capturedPhoto) {
+      setSelectedImage(capturedPhoto);
+      if (capturedPreview) URL.revokeObjectURL(capturedPreview);
+      setCapturedPhoto(null);
+      setCapturedPreview(null);
     }
   };
 
   const removeImage = () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
     setImageFile(null);
     setImagePreview(null);
   };
@@ -393,38 +528,100 @@ export default function NewComplaintPage() {
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
               Upload Issue Photo (Optional, Max 5 MB)
             </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDrop}
+                className="border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-2xl p-5 flex flex-col items-center justify-center min-h-48 transition-colors bg-slate-50/50 hover:bg-indigo-50/30 group"
+              >
+                <UploadCloud className="w-8 h-8 text-slate-400 group-hover:text-indigo-600 transition-colors mb-2" />
+                <span className="text-sm font-bold text-slate-700">Upload Photo</span>
+                <label className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer mt-2">
+                  Click to upload or drag and drop
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    onChange={handleImageChange}
+                    className="sr-only"
+                  />
+                </label>
+                <span className="text-[11px] text-slate-400 mt-1 text-center">
+                  JPG, JPEG, PNG, WEBP - Max 5 MB
+                </span>
+              </div>
 
-            {imagePreview ? (
-              <div className="relative w-48 h-36 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
-                <img
-                  src={imagePreview}
-                  alt="Upload preview"
-                  className="w-full h-full object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={removeImage}
-                  className="absolute top-2 right-2 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 transition-colors"
-                >
-                  <X className="w-4 h-4" />
+              <div className="border-2 border-dashed border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center min-h-48 bg-slate-50/50">
+                <Camera className="w-8 h-8 text-slate-400 mb-2" />
+                <span className="text-sm font-bold text-slate-700">Capture Photo</span>
+                {!cameraOpen && !capturedPreview && (
+                  <button
+                    type="button"
+                    onClick={openCamera}
+                    className="mt-2 inline-flex items-center px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    <Camera className="w-3.5 h-3.5 mr-1.5" />
+                    Open Camera
+                  </button>
+                )}
+                {cameraOpen && (
+                  <div className="w-full mt-2 space-y-2">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="w-full aspect-video rounded-xl bg-slate-900 object-cover"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={capturePhoto}
+                        className="flex-1 inline-flex justify-center items-center px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                      >
+                        <Camera className="w-3.5 h-3.5 mr-1.5" />
+                        Capture Photo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={stopCamera}
+                        className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-white"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {capturedPreview && (
+                  <div className="w-full mt-2 space-y-2">
+                    <img src={capturedPreview} alt="Captured photo preview" className="w-full aspect-video rounded-xl object-cover" />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={retakePhoto} className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-white">
+                        Retake Photo
+                      </button>
+                      <button type="button" onClick={useCapturedPhoto} className="flex-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                        Use Photo
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {!cameraOpen && !capturedPreview && (
+                  <span className="text-[11px] text-slate-400 mt-1">Use your device camera</span>
+                )}
+              </div>
+            </div>
+
+            {imageFile && imagePreview && (
+              <div className="mt-3 flex items-center gap-3 p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                <img src={imagePreview} alt="Selected complaint preview" className="w-20 h-16 rounded-lg object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-700 truncate">{imageFile.name}</p>
+                  <p className="text-[11px] text-slate-500">{(imageFile.size / (1024 * 1024)).toFixed(2)} MB</p>
+                </div>
+                <button type="button" onClick={removeImage} className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50">
+                  <X className="w-3.5 h-3.5 mr-1" />
+                  Remove Photo
                 </button>
               </div>
-            ) : (
-              <label className="border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-indigo-50/30 group">
-                <UploadCloud className="w-8 h-8 text-slate-400 group-hover:text-indigo-600 transition-colors mb-2" />
-                <span className="text-xs font-semibold text-slate-700 group-hover:text-indigo-700">
-                  Click to select photo or drag here
-                </span>
-                <span className="text-[11px] text-slate-400 mt-0.5">
-                  PNG, JPG, WEBP, GIF up to 5 MB
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="hidden"
-                />
-              </label>
             )}
           </div>
 
@@ -457,4 +654,3 @@ export default function NewComplaintPage() {
     </div>
   );
 }
-

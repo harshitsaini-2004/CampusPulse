@@ -24,6 +24,19 @@ export const getComplaintById = async (id) => {
   return await api.get(`/complaints/${id}`);
 };
 
+export const updateComplaint = async (id, data) => {
+  if (data instanceof FormData) {
+    return await api.put(`/complaints/${id}`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  }
+  return await api.put(`/complaints/${id}`, data);
+};
+
+export const deleteComplaint = async (id) => {
+  return await api.delete(`/complaints/${id}`);
+};
+
 export const assignComplaint = async (id, staffId, note) => {
   return await api.put(`/complaints/${id}/assign`, { staffId, note });
 };
@@ -45,4 +58,3 @@ export const addRemark = async (id, note) => {
 export const rateComplaint = async (id, rating, feedback) => {
   return await api.post(`/complaints/${id}/rate`, { rating, feedback });
 };
-

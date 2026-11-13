@@ -11,9 +11,12 @@ import {
   Image as ImageIcon,
   ArrowRight,
   Cpu,
+  Edit3,
+  Trash2,
+  Loader2,
 } from 'lucide-react';
 
-export default function ComplaintCard({ complaint }) {
+export default function ComplaintCard({ complaint, onEdit, onDelete, actionLoading }) {
   const {
     _id,
     title,
@@ -112,6 +115,28 @@ export default function ComplaintCard({ complaint }) {
         </span>
 
         <div className="flex items-center space-x-2">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(complaint)}
+              disabled={Boolean(actionLoading)}
+              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Edit3 className="mr-1 h-3 w-3" />
+              Edit
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(complaint)}
+              disabled={Boolean(actionLoading)}
+              className="inline-flex items-center rounded-lg border border-red-100 px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {actionLoading === 'delete' ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
+              Delete
+            </button>
+          )}
           {image && (
             <span className="flex items-center text-slate-500" title="Photo attached">
               <ImageIcon className="w-3.5 h-3.5 mr-0.5 text-slate-400" />
@@ -130,4 +155,3 @@ export default function ComplaintCard({ complaint }) {
     </div>
   );
 }
-

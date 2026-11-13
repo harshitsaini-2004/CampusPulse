@@ -7,7 +7,7 @@ export default function UnauthorizedPage() {
   const { user, role } = useAuth();
 
   const getDashboardLink = () => {
-    if (role === 'admin') return '/admin/dashboard';
+    if (role === 'admin' || role === 'subadmin') return '/admin/dashboard';
     if (role === 'staff') return '/staff/dashboard';
     return '/student/dashboard';
   };
@@ -20,6 +20,9 @@ export default function UnauthorizedPage() {
 
       <div className="space-y-2">
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Access Denied</h1>
+        <p className="text-sm text-slate-500">
+          Only students can report issues. Staff and admins can view and resolve complaints from their dashboard.
+        </p>
         <p className="text-sm text-slate-500">
           You are currently logged in as{' '}
           <span className="font-semibold text-slate-700 capitalize">{role || 'Guest'}</span> (
@@ -39,4 +42,3 @@ export default function UnauthorizedPage() {
     </div>
   );
 }
-

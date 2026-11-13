@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
@@ -13,6 +13,7 @@ import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import UnauthorizedPage from './pages/UnauthorizedPage';
+import NotificationsPage from './pages/NotificationsPage';
 
 import StudentDashboard from './pages/student/StudentDashboard';
 import NewComplaintPage from './pages/student/NewComplaintPage';
@@ -26,11 +27,25 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagementPage from './pages/admin/UserManagementPage';
 import AllComplaintsPage from './pages/admin/AllComplaintsPage';
 import EquipmentManagerPage from './pages/admin/EquipmentManagerPage';
+import SLAConfigPage from './pages/admin/SLAConfigPage';
 
 import ComplaintDetailPage from './pages/complaints/ComplaintDetailPage';
 
 export default function App() {
-  const [dbStatus, setDbStatus] = useState(null);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && !navigator.onLine,
+  );
+
+  useEffect(() => {
+    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => setIsOffline(false);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
 
   return (
     <AuthProvider>
@@ -63,12 +78,20 @@ export default function App() {
             }}
           />
 
-          <Navbar dbStatus={dbStatus} />
+          <Navbar />
+          {isOffline && (
+            <div
+              role="status"
+              className="bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-900"
+            >
+              You are offline
+            </div>
+          )}
 
-          <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <main className="flex-1 max-w-7xl mx-auto w-full px-4 pb-[env(safe-area-inset-bottom)] sm:px-6 lg:px-8">
             <Routes>
               {/* Public Routes */}
-              <Route path="/" element={<LandingPage onStatusUpdate={setDbStatus} />} />
+              <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -87,6 +110,10 @@ export default function App() {
 
               {/* Student Role Protected Routes */}
               <Route
+                path="/notifications"
+                element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>}
+              />
+              <Route
                 path="/student/dashboard"
                 element={
                   <ProtectedRoute allowedRoles={['student']}>
@@ -97,7 +124,7 @@ export default function App() {
               <Route
                 path="/student/new-complaint"
                 element={
-                  <ProtectedRoute allowedRoles={['student', 'admin']}>
+                  <ProtectedRoute allowedRoles={['student']}>
                     <NewComplaintPage />
                   </ProtectedRoute>
                 }
@@ -105,7 +132,7 @@ export default function App() {
               <Route
                 path="/student/my-complaints"
                 element={
-                  <ProtectedRoute allowedRoles={['student', 'admin']}>
+                  <ProtectedRoute allowedRoles={['student']}>
                     <MyComplaintsPage />
                   </ProtectedRoute>
                 }
@@ -113,7 +140,7 @@ export default function App() {
               <Route
                 path="/student/scan-qr"
                 element={
-                  <ProtectedRoute allowedRoles={['student', 'staff', 'admin']}>
+                  <ProtectedRoute allowedRoles={['student']}>
                     <ScanQRPage />
                   </ProtectedRoute>
                 }
@@ -123,7 +150,7 @@ export default function App() {
               <Route
                 path="/staff/dashboard"
                 element={
-                  <ProtectedRoute allowedRoles={['staff', 'admin']}>
+                  <ProtectedRoute allowedRoles={['staff', 'subadmin', 'admin']}>
                     <StaffDashboard />
                   </ProtectedRoute>
                 }
@@ -131,7 +158,7 @@ export default function App() {
               <Route
                 path="/staff/assigned-complaints"
                 element={
-                  <ProtectedRoute allowedRoles={['staff', 'admin']}>
+                  <ProtectedRoute allowedRoles={['staff', 'subadmin', 'admin']}>
                     <AssignedComplaintsPage />
                   </ProtectedRoute>
                 }
@@ -141,7 +168,7 @@ export default function App() {
               <Route
                 path="/admin/dashboard"
                 element={
-                  <ProtectedRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin', 'subadmin']}>
                     <AdminDashboard />
                   </ProtectedRoute>
                 }
@@ -149,7 +176,7 @@ export default function App() {
               <Route
                 path="/admin/users"
                 element={
-                  <ProtectedRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin', 'subadmin']}>
                     <UserManagementPage />
                   </ProtectedRoute>
                 }
@@ -157,7 +184,7 @@ export default function App() {
               <Route
                 path="/admin/complaints"
                 element={
-                  <ProtectedRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin', 'subadmin']}>
                     <AllComplaintsPage />
                   </ProtectedRoute>
                 }
@@ -165,8 +192,16 @@ export default function App() {
               <Route
                 path="/admin/equipment"
                 element={
-                  <ProtectedRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin', 'subadmin']}>
                     <EquipmentManagerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/sla"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'subadmin']}>
+                    <SLAConfigPage />
                   </ProtectedRoute>
                 }
               />

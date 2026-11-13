@@ -174,3 +174,4 @@ describe('CampusPulse Phase 4 - Equipment & QR Flow Integration Tests', () => {
     });
   });
 });
+

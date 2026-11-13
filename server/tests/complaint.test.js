@@ -8,6 +8,7 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
   let studentToken;
   let staffToken;
   let adminToken;
+  let subadminToken;
   let otherStudentToken;
 
   let studentId;
@@ -57,6 +58,14 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
     });
     await admin.save();
 
+    const subadmin = new User({
+      name: 'Operations Subadmin',
+      email: `subadmin_${Date.now()}@campuspulse.edu`,
+      passwordHash: 'SubadminPassword123!',
+      role: 'subadmin',
+    });
+    await subadmin.save();
+
     // Login each to acquire tokens
     const sLogin = await request(app).post('/api/v1/auth/login').send({
       email: student.email,
@@ -81,6 +90,12 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
       password: 'AdminPassword123!',
     });
     adminToken = aLogin.body.data.accessToken;
+
+    const saLogin = await request(app).post('/api/v1/auth/login').send({
+      email: subadmin.email,
+      password: 'SubadminPassword123!',
+    });
+    subadminToken = saLogin.body.data.accessToken;
   });
 
   afterAll(async () => {
@@ -131,6 +146,28 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
       complaintId = res.body.data.complaint._id;
     });
 
+    it.each([
+      ['staff', () => staffToken],
+      ['subadmin', () => subadminToken],
+      ['admin', () => adminToken],
+    ])('should reject %s from creating complaints', async (_role, getToken) => {
+      const res = await request(app)
+        .post('/api/v1/complaints')
+        .set('Authorization', `Bearer ${getToken()}`)
+        .send({
+          title: 'Unauthorized complaint',
+          description: 'This complaint must not be created by an operational user.',
+          category: 'Other',
+          priority: 'Low',
+          building: 'Academic Block',
+          floor: '1st Floor',
+          room: '101',
+        });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body.message).toBe('Only students can report complaints');
+    });
+
     it('should reject complaint creation with missing location details (400)', async () => {
       const res = await request(app)
         .post('/api/v1/complaints')
@@ -176,6 +213,14 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
       expect(res.statusCode).toBe(200);
       expect(Array.isArray(res.body.data.complaints)).toBe(true);
       expect(res.body.data.complaints.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('should forbid staff from viewing student complaint history', async () => {
+      const res = await request(app)
+        .get('/api/v1/complaints/my-complaints')
+        .set('Authorization', `Bearer ${staffToken}`);
+
+      expect(res.statusCode).toBe(403);
     });
   });
 
@@ -260,6 +305,15 @@ describe('CampusPulse Phase 3 - Complaint Module Integration Tests', () => {
         expect.arrayContaining(['Open', 'Assigned', 'In Progress', 'Resolved', 'Closed'])
       );
     });
+
+    it('rejects a second rating with a conflict', async () => {
+      const res = await request(app)
+        .post(`/api/v1/complaints/${complaintId}/rate`)
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ rating: 4, feedback: 'Changed my mind' });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.body.message).toMatch(/already been rated/i);
+    });
   });
 });
-
