@@ -53,8 +53,6 @@ router.get('/', (req, res) => {
         markAllRead: 'PUT /api/v1/notifications/read-all',
         delete: 'DELETE /api/v1/notifications/:id',
       },
-      resources: '/api/v1/resources (Phase 6)',
-      bookings: '/api/v1/bookings (Phase 6)',
       analytics: '/api/v1/analytics (Phase 8)',
     },
   });

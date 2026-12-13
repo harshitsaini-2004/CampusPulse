@@ -3,42 +3,45 @@ const {
   User,
   Complaint,
   Equipment,
-  Resource,
-  Booking,
   Notification,
   initDefaultSLAs,
 } = require('../models');
 const { connectDB, disconnectDB } = require('../config/db');
 const { generateQRCodeDataURL } = require('../services/qr.service');
+const env = require('../config/env');
 
 const seedUsers = [
   {
     name: 'Campus Administrator',
-    email: process.env.MAIN_ADMIN_EMAIL || 'admin@campuspulse.edu',
-    passwordHash: 'AdminPassword123!',
+    email: env.MAIN_ADMIN_EMAIL,
+    passwordHash: env.MAIN_ADMIN_PASSWORD,
     role: 'admin',
     department: 'Campus Administration',
     phone: '9800000001',
     isActive: true,
   },
-  {
-    name: 'Priya Verma',
-    email: 'priya.staff@campuspulse.edu',
-    passwordHash: 'StaffPassword123!',
-    role: 'staff',
-    department: 'Electrical & Lab Maintenance',
-    phone: '9800000002',
-    isActive: true,
-  },
-  {
-    name: 'Rahul Sharma',
-    email: 'rahul.sharma@campuspulse.edu',
-    passwordHash: 'Password123!',
-    role: 'student',
-    department: 'Computer Science',
-    phone: '9800000003',
-    isActive: true,
-  },
+  ...(env.NODE_ENV === 'production'
+    ? []
+    : [
+        {
+          name: 'Priya Verma',
+          email: 'priya.staff@campuspulse.edu',
+          passwordHash: 'StaffPassword123!',
+          role: 'staff',
+          department: 'Electrical & Lab Maintenance',
+          phone: '9800000002',
+          isActive: true,
+        },
+        {
+          name: 'Rahul Sharma',
+          email: 'rahul.sharma@campuspulse.edu',
+          passwordHash: 'Password123!',
+          role: 'student',
+          department: 'Computer Science',
+          phone: '9800000003',
+          isActive: true,
+        },
+      ]),
 ];
 
 const runSeed = async () => {
@@ -63,20 +66,7 @@ const runSeed = async () => {
       userMap[user.role] = user;
     }
 
-    if (await Resource.countDocuments() === 0) {
-      const resources = await Resource.insertMany([
-        { name: 'Computer Science Lab 201', type: 'Lab', location: { building: 'Computer Science Block', floor: '2nd Floor', room: 'Lab 201' }, capacity: 60 },
-        { name: 'Seminar Hall 2', type: 'Seminar Hall', location: { building: 'Main Academic Block', floor: 'Ground Floor', room: 'Seminar Hall 2' }, capacity: 180 },
-        { name: 'Conference Room A', type: 'Conference Room', location: { building: 'Administration Block', floor: '1st Floor', room: 'Conference A' }, capacity: 20 },
-      ]);
-      await Booking.insertMany([
-        { resource: resources[0]._id, user: userMap.student._id, date: new Date(Date.now() + 86400000), startTime: '10:00', endTime: '12:00', purpose: 'Project review', status: 'Approved', approvedBy: userMap.admin._id },
-        { resource: resources[1]._id, user: userMap.staff._id, date: new Date(Date.now() + 172800000), startTime: '14:00', endTime: '16:00', purpose: 'Maintenance briefing', status: 'Pending' },
-      ]);
-      console.log('[Seed] Seeded 3 resources and 2 sample bookings');
-    }
-
-    if (await Notification.countDocuments() === 0) {
+    if (env.NODE_ENV !== 'production' && await Notification.countDocuments() === 0) {
       await Notification.insertMany([
         { user: userMap.student._id, message: 'Welcome to CampusPulse notifications.', type: 'system', link: '/notifications' },
         { user: userMap.staff._id, message: 'Your assigned complaint queue is ready.', type: 'system', link: '/staff/assigned-complaints' },
@@ -86,7 +76,7 @@ const runSeed = async () => {
 
     // Seed equipment with QR codes
     const eqCount = await Equipment.countDocuments();
-    if (eqCount === 0) {
+    if (env.NODE_ENV !== 'production' && eqCount === 0) {
       console.log('[Seed] Seeding default campus equipment with QR codes...');
       const sampleEquipment = [
         {
@@ -141,7 +131,13 @@ const runSeed = async () => {
 
     // Upsert sample complaints if collection is empty
     const complaintCount = await Complaint.countDocuments();
-    if (complaintCount === 0 && userMap.student && userMap.staff && userMap.admin) {
+    if (
+      env.NODE_ENV !== 'production' &&
+      complaintCount === 0 &&
+      userMap.student &&
+      userMap.staff &&
+      userMap.admin
+    ) {
       console.log('[Seed] Seeding sample complaints across categories...');
 
       const sampleComplaints = [

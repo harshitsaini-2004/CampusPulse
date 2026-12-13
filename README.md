@@ -1,14 +1,14 @@
 # CampusPulse 🎓⚡
 > **Smart Campus Issue and Resource Tracker** — MCA Final Year Project
 
-CampusPulse is a comprehensive, production-grade web application built using the **MERN** stack (MongoDB, Express, React, Node.js) to resolve the lack of accountability and tracking in campus complaints and facility reservations.
+CampusPulse is a comprehensive web application built using the **MERN** stack (MongoDB, Express, React, Node.js) to improve accountability and tracking for campus complaints and equipment issues.
 
 ---
 
 ## 🚀 Key Highlights & Architectural Pillars
 1. **Automated SLA Escalation Engine**: Issues are tracked against configurable Service Level Agreements (Critical 24h, High 48h, Medium 72h, Low 120h). An hourly background cron automatically escalates overdue issues to warden/HOD/admin with email and in-app alerts.
 2. **Equipment QR Code Management**: Admins can generate downloadable QR codes for lab systems, projectors, and hostel amenities. Students scan codes to launch pre-filled complaint forms instantly.
-3. **Double-Booking Free Facility Reservation**: Compound indexed slot-overlap prevention for labs, seminar halls, and equipment with multi-tier approval workflows.
+3. **Role-Based Campus Access**: Dedicated student, staff, and admin workspaces protect access to campus reporting and operations.
 4. **Campus Problem Hotspot Analytics & Heatmap**: Interactive Leaflet maps rendering issue density by building and room, with Recharts metrics and CSV exports.
 
 ---
@@ -38,12 +38,10 @@ campuspulse/
 │   ├── config/
 │   │   ├── db.js               # Robust Mongoose connection manager
 │   │   └── env.js              # Environment parser & defaults
-│   ├── models/                 # 7 Core Mongoose Models
+│   ├── models/                 # 5 Core Mongoose Models
 │   │   ├── User.js             # RBAC roles: student, staff, admin
 │   │   ├── Complaint.js        # SLA due, timeline audit, ratings
 │   │   ├── Equipment.js        # QR reference & serial numbers
-│   │   ├── Resource.js         # Labs, halls, capacity
-│   │   ├── Booking.js          # Time-overlap index
 │   │   ├── Notification.js     # System & real-time alerts
 │   │   └── SLAConfig.js        # Configurable SLA thresholds
 │   ├── middleware/
@@ -77,11 +75,18 @@ The server reads configuration from `server/.env`. A pre-configured development 
 ```bash
 cp .env.example server/.env
 ```
-The main administrator account is created only by `npm run seed`; public registration rejects
-the reserved admin address. Set `MAIN_ADMIN_EMAIL` for a different seeded address if needed.
+The main administrator account is created automatically on backend startup if it does not
+already exist. Configure `MAIN_ADMIN_EMAIL` and `MAIN_ADMIN_PASSWORD` in `server/.env` before
+the first start; existing administrator credentials are never replaced. Student accounts are
+created through public registration. `npm run seed` is optional, creates development demo
+accounts/data only, and does not need to be rerun after a backend restart.
 `SLA_ESCALATION_INTERVAL_HOURS` controls the minimum interval between escalation levels, and
 `EXPOSE_RESET_TOKEN=true` is intended only for local development. The client can set
 `VITE_API_ORIGIN` when uploaded image URLs are served by a separate API origin.
+
+To use optional development demo accounts, run the seed once and enter their credentials
+manually. The client does not bundle demo passwords. Use the registration page for student
+accounts.
 
 ### 3. Install Dependencies
 ```bash
@@ -102,6 +107,3 @@ npm run dev
 ```bash
 npm run test:server
 ```
-
----
-

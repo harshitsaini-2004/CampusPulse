@@ -39,7 +39,6 @@ export default function Footer() {
             <nav className="mt-4 flex flex-col gap-3" aria-label="Student services">
               {canReport && <Link to={isAuthenticated ? '/student/new-complaint' : '/login'} className="text-sm text-slate-500 transition hover:text-indigo-600">Report an Issue</Link>}
               {role === 'student' && <Link to="/student/my-complaints" className="text-sm text-slate-500 transition hover:text-indigo-600">Track Complaints</Link>}
-              <span className="text-sm text-slate-400">Facility Booking <span className="text-xs">(coming soon)</span></span>
               {role === 'student' && <Link to="/student/scan-qr" className="inline-flex items-center gap-1 text-sm text-slate-500 transition hover:text-indigo-600"><QrCode className="h-3.5 w-3.5" />Equipment Support</Link>}
             </nav>
           </div>

@@ -5,7 +5,6 @@ import {
   Check,
   BellRing,
   CheckCircle2,
-  ClipboardCheck,
   FileWarning,
   Mail,
   QrCode,
@@ -24,12 +23,6 @@ const features = [
     status: 'Available now',
   },
   {
-    icon: ClipboardCheck,
-    title: 'Facility Booking',
-    description: 'Resource booking is being prepared to make access to laboratories and campus spaces simpler.',
-    status: 'Coming soon',
-  },
-  {
     icon: QrCode,
     title: 'QR-Based Equipment Reporting',
     description: 'Scan an equipment QR code to quickly open a pre-filled issue report for the right item.',
@@ -45,7 +38,7 @@ const features = [
 
 const steps = [
   { number: '01', title: 'Sign In', description: 'Access your campus account.' },
-  { number: '02', title: 'Submit', description: 'Submit a complaint or booking request.' },
+  { number: '02', title: 'Submit', description: 'Submit a campus issue report.' },
   { number: '03', title: 'Track', description: 'Monitor your request and its progress.' },
   { number: '04', title: 'Get Resolution', description: 'Receive updates until the issue is resolved.' },
 ];
@@ -88,7 +81,7 @@ export default function LandingPage() {
               </span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
-              Report campus issues, book facilities, and stay updated with a smarter, more transparent campus experience.
+              Report campus issues, track resolutions, and stay updated with a smarter, more transparent campus experience.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
@@ -156,7 +149,7 @@ export default function LandingPage() {
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Tools that keep campus moving.</h2>
           <p className="mt-4 leading-7 text-slate-600">CampusPulse brings everyday campus requests into a simple, transparent workflow for students and campus teams.</p>
         </div>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(({ icon: Icon, title, description, status }) => (
             <article key={title} className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/50">
               <div className="flex items-center justify-between">

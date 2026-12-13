@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LogIn, Mail, Lock, Eye, EyeOff, Loader2, UserCheck, Shield, Wrench } from 'lucide-react';
+import { LogIn, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import PWAInstallPrompt from '../../components/PWAInstallPrompt';
 
 export default function LoginPage() {
@@ -16,8 +16,6 @@ export default function LoginPage() {
   const location = useLocation();
 
   const redirectPath = location.state?.from?.pathname;
-  const showDemoLogin = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGIN === 'true';
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
@@ -40,20 +38,6 @@ export default function LoginPage() {
     }
   };
 
-  // Demo auto-fill helper for viva examiner / evaluator
-  const fillDemoCredentials = (role) => {
-    if (role === 'student') {
-      setEmail('rahul.sharma@campuspulse.edu');
-      setPassword('Password123!');
-    } else if (role === 'staff') {
-      setEmail('priya.staff@campuspulse.edu');
-      setPassword('StaffPassword123!');
-    } else if (role === 'admin') {
-      setEmail('admin@campuspulse.edu');
-      setPassword('AdminPassword123!');
-    }
-  };
-
   return (
     <div className="py-12 max-w-md mx-auto">
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-100 p-8 space-y-6">
@@ -68,39 +52,6 @@ export default function LoginPage() {
             Access your role-based student, staff, or admin workspace
           </p>
         </div>
-
-        {/* Demo Credentials Quick-Fill (Examiner / Dev convenience) */}
-        {showDemoLogin && <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Demo Credentials (Quick Test)
-          </span>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemoCredentials('student')}
-              className="px-2 py-1.5 rounded-lg bg-white hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 border border-slate-200 text-xs font-medium text-slate-700 transition-colors flex items-center justify-center shadow-xs"
-            >
-              <UserCheck className="w-3.5 h-3.5 mr-1 text-emerald-500" />
-              Student
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemoCredentials('staff')}
-              className="px-2 py-1.5 rounded-lg bg-white hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 border border-slate-200 text-xs font-medium text-slate-700 transition-colors flex items-center justify-center shadow-xs"
-            >
-              <Wrench className="w-3.5 h-3.5 mr-1 text-amber-500" />
-              Staff
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemoCredentials('admin')}
-              className="px-2 py-1.5 rounded-lg bg-white hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 border border-slate-200 text-xs font-medium text-slate-700 transition-colors flex items-center justify-center shadow-xs"
-            >
-              <Shield className="w-3.5 h-3.5 mr-1 text-indigo-600" />
-              Admin
-            </button>
-          </div>
-        </div>}
 
         {errorMessage && (
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">

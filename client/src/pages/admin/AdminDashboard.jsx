@@ -63,7 +63,7 @@ export default function AdminDashboard() {
           <p className="text-slate-300 text-sm max-w-xl">
             {role === 'subadmin'
               ? 'Manage campus complaints, assignments, equipment, and SLA monitoring.'
-              : 'Control campus user accounts, assign staff responsibilities, configure SLA thresholds, oversee problem hotspots, and monitor facility bookings.'}
+              : 'Control campus user accounts, assign staff responsibilities, configure SLA thresholds, and oversee problem hotspots.'}
           </p>
         </div>
 

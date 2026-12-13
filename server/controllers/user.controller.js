@@ -235,8 +235,8 @@ const deleteUser = asyncHandler(async (req, res, next) => {
     return next(ApiError.forbidden('The Main Admin account is protected'));
   }
 
-  // Complaints and bookings are retained for campus history. Their references
-  // are intentionally not cascaded or reassigned when an account is removed.
+  // Complaint records are retained for campus history and are not reassigned
+  // when an account is removed.
   await Notification.deleteMany({ user: user._id });
   await User.deleteOne({ _id: user._id });
 

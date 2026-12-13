@@ -1,8 +1,6 @@
 const User = require('./User');
 const Complaint = require('./Complaint');
 const Equipment = require('./Equipment');
-const Resource = require('./Resource');
-const Booking = require('./Booking');
 const Notification = require('./Notification');
 const SLAConfig = require('./SLAConfig');
 const env = require('../config/env');
@@ -31,8 +29,6 @@ module.exports = {
   User,
   Complaint,
   Equipment,
-  Resource,
-  Booking,
   Notification,
   SLAConfig,
   initDefaultSLAs,

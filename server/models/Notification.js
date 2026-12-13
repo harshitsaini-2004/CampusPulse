@@ -15,7 +15,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['complaint_update', 'sla_escalation', 'booking_status', 'system'],
+      enum: ['complaint_update', 'sla_escalation', 'system'],
       default: 'system',
     },
     link: {

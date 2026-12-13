@@ -3,6 +3,16 @@ const env = require('./env');
 
 let isConnected = false;
 
+mongoose.connection.on('error', (err) => {
+  console.error('[Database] MongoDB connection error:', err);
+  isConnected = false;
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('[Database] MongoDB disconnected');
+  isConnected = false;
+});
+
 const connectDB = async (customUri = null) => {
   const uri = customUri || env.MONGODB_URI;
 
@@ -18,16 +28,6 @@ const connectDB = async (customUri = null) => {
 
     isConnected = conn.connection.readyState === 1;
     console.log(`[Database] MongoDB connected successfully: ${conn.connection.host}/${conn.connection.name}`);
-
-    mongoose.connection.on('error', (err) => {
-      console.error('[Database] MongoDB connection error:', err);
-      isConnected = false;
-    });
-
-    mongoose.connection.on('disconnected', () => {
-      console.warn('[Database] MongoDB disconnected');
-      isConnected = false;
-    });
 
     return conn.connection;
   } catch (error) {

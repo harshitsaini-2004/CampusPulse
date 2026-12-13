@@ -8,7 +8,6 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
   let studentToken;
   let adminToken;
   let refreshTokenCookie;
-  let studentId;
 
   const testStudent = {
     name: 'Rahul Sharma',
@@ -25,23 +24,38 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
     role: 'admin',
     department: 'Administration',
   };
+  const testStaff = {
+    name: 'Campus Staff',
+    email: `staff_${Date.now()}@campuspulse.edu`,
+    password: 'StaffPassword123!',
+    role: 'staff',
+    department: 'Maintenance',
+  };
+  const createdStaffEmail = `created_staff_${Date.now()}@campuspulse.edu`;
 
   beforeAll(async () => {
     await connectDB();
     // Clean up test users if existing
     await User.deleteMany({
-      email: { $in: [testStudent.email, testAdmin.email] },
+      email: { $in: [testStudent.email, testAdmin.email, testStaff.email] },
     });
 
-    // Create an admin user directly
-    const admin = new User({
-      name: testAdmin.name,
-      email: testAdmin.email,
-      passwordHash: testAdmin.password,
-      role: 'admin',
-      department: testAdmin.department,
-    });
-    await admin.save();
+    await User.create([
+      {
+        name: testAdmin.name,
+        email: testAdmin.email,
+        passwordHash: testAdmin.password,
+        role: 'admin',
+        department: testAdmin.department,
+      },
+      {
+        name: testStaff.name,
+        email: testStaff.email,
+        passwordHash: testStaff.password,
+        role: testStaff.role,
+        department: testStaff.department,
+      },
+    ]);
   });
 
   afterAll(async () => {
@@ -50,8 +64,8 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
         $in: [
           testStudent.email,
           testAdmin.email,
-          'invalidemail@test.com',
-          'newstaff@campuspulse.edu',
+          testStaff.email,
+          createdStaffEmail,
         ],
       },
     });
@@ -87,8 +101,16 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
       expect(res.headers['set-cookie']).toBeDefined();
 
       studentToken = res.body.data.accessToken;
-      studentId = res.body.data.user.id;
       refreshTokenCookie = res.headers['set-cookie'];
+    });
+
+    it('stores the student password as a bcrypt hash and compares it correctly', async () => {
+      const student = await User.findOne({ email: testStudent.email }).select('+passwordHash');
+
+      expect(student.passwordHash).not.toBe(testStudent.password);
+      expect(student.passwordHash).toMatch(/^\$2[aby]\$/);
+      await expect(student.comparePassword(testStudent.password)).resolves.toBe(true);
+      await expect(student.comparePassword('WrongPassword!')).resolves.toBe(false);
     });
 
     it('should reject registration with duplicate email (409 Conflict)', async () => {
@@ -127,9 +149,19 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
       expect(res.body.success).toBe(false);
     });
 
-    it('should login student successfully with valid credentials', async () => {
+    it('should reject login for an email that does not exist (401)', async () => {
       const res = await request(app).post('/api/v1/auth/login').send({
-        email: testStudent.email,
+        email: `missing_${Date.now()}@campuspulse.edu`,
+        password: 'Password123!',
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.message).toMatch(/invalid email or password/i);
+    });
+
+    it('should login student successfully with normalized email and valid credentials', async () => {
+      const res = await request(app).post('/api/v1/auth/login').send({
+        email: ` ${testStudent.email.toUpperCase()} `,
         password: testStudent.password,
       });
 
@@ -152,6 +184,36 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.user.role).toBe('admin');
       adminToken = res.body.data.accessToken;
+    });
+
+    it('should login staff successfully with valid credentials', async () => {
+      const res = await request(app).post('/api/v1/auth/login').send({
+        email: testStaff.email,
+        password: testStaff.password,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.data.user.role).toBe('staff');
+    });
+
+    it('keeps registered and provisioned users login-capable after reconnecting to MongoDB', async () => {
+      await mongoose.disconnect();
+      await connectDB();
+
+      const credentials = [
+        { email: testStudent.email, password: testStudent.password, role: 'student' },
+        { email: testAdmin.email, password: testAdmin.password, role: 'admin' },
+        { email: testStaff.email, password: testStaff.password, role: 'staff' },
+      ];
+
+      for (const credential of credentials) {
+        const res = await request(app).post('/api/v1/auth/login').send(credential);
+        expect(res.statusCode).toBe(200);
+        expect(res.body.data.user.role).toBe(credential.role);
+        if (credential.role === 'student') {
+          refreshTokenCookie = res.headers['set-cookie'];
+        }
+      }
     });
   });
 
@@ -199,7 +261,7 @@ describe('CampusPulse Phase 2 - Auth & RBAC Integration Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           name: 'Priya Verma',
-          email: `staff_${Date.now()}@campuspulse.edu`,
+          email: createdStaffEmail,
           password: 'StaffPassword123!',
           role: 'staff',
           department: 'Electrical Maintenance',

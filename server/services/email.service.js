@@ -172,70 +172,7 @@ const sendEscalationEmail = async (toEmail, userName, complaint, escalationLevel
   return mailClient.sendMail(mailOptions);
 };
 
-/**
- * Send Booking Status Email (Approved / Rejected)
- */
-const sendBookingStatusEmail = async (toEmail, userName, booking, status) => {
-  const mailClient = getTransporter();
-  const bookingUrl = `${env.CLIENT_URL}/student/my-bookings`;
-  const isApproved = status === 'Approved';
-
-  const mailOptions = {
-    from: env.SMTP.FROM,
-    to: toEmail,
-    subject: `[CampusPulse] Booking ${status}: ${booking.resourceName || 'Resource'}`,
-    text: `Hello ${userName},\n\nYour booking request has been ${status.toLowerCase()}.\n\nResource: ${booking.resourceName}\nDate: ${booking.date}\nTime: ${booking.startTime} – ${booking.endTime}\nPurpose: ${booking.purpose}\n\nView your bookings: ${bookingUrl}\n\nRegards,\nCampusPulse Team`,
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
-        <h2 style="color: #4f46e5; margin-bottom: 4px;">CampusPulse</h2>
-        <p style="font-size: 13px; color: #64748b; margin-top: 0;">Smart Campus Issue &amp; Resource Tracker</p>
-        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 12px 0;" />
-
-        <div style="background: ${isApproved ? '#f0fdf4' : '#fef2f2'}; border-left: 4px solid ${isApproved ? '#16a34a' : '#dc2626'}; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px;">
-          <p style="margin: 0; font-weight: bold; color: ${isApproved ? '#16a34a' : '#dc2626'}; font-size: 15px;">
-            ${isApproved ? '✅' : '❌'} Booking ${status}
-          </p>
-        </div>
-
-        <p>Hello <strong>${userName}</strong>,</p>
-        <p>Your resource booking request has been <strong>${status.toLowerCase()}</strong>.</p>
-
-        <table style="width:100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">
-          <tr style="background: #f8fafc;">
-            <td style="padding: 8px 12px; font-weight: bold; border: 1px solid #e2e8f0; width: 40%;">Resource</td>
-            <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">${booking.resourceName || '–'}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 12px; font-weight: bold; border: 1px solid #e2e8f0; background: #f8fafc;">Date</td>
-            <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">${booking.date}</td>
-          </tr>
-          <tr style="background: #f8fafc;">
-            <td style="padding: 8px 12px; font-weight: bold; border: 1px solid #e2e8f0;">Time</td>
-            <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">${booking.startTime} – ${booking.endTime}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 12px; font-weight: bold; border: 1px solid #e2e8f0; background: #f8fafc;">Purpose</td>
-            <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">${booking.purpose}</td>
-          </tr>
-        </table>
-
-        <p style="margin: 24px 0;">
-          <a href="${bookingUrl}" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
-            View My Bookings
-          </a>
-        </p>
-
-        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-        <p style="font-size: 11px; color: #94a3b8;">This is an automated message from CampusPulse. Please do not reply.</p>
-      </div>
-    `,
-  };
-
-  return mailClient.sendMail(mailOptions);
-};
-
 module.exports = {
   sendPasswordResetEmail,
   sendEscalationEmail,
-  sendBookingStatusEmail,
 };

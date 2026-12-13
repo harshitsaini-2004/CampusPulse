@@ -7,7 +7,6 @@ import {
   Wrench,
   CheckCircle2,
   Clock,
-  CalendarCheck,
   AlertTriangle,
   ArrowRight,
   Sparkles,
@@ -52,7 +51,7 @@ export default function StaffDashboard() {
             Welcome, {user?.name}!
           </h1>
           <p className="text-amber-100 text-sm max-w-xl">
-            View assigned hostel & lab maintenance tasks, update status proofs, beat SLA countdowns, and review lab reservations.
+            View assigned hostel and lab maintenance tasks, update status proofs, and beat SLA countdowns.
           </p>
         </div>
 
@@ -68,7 +67,7 @@ export default function StaffDashboard() {
       </div>
 
       {/* Staff Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold uppercase tracking-wider">Assigned to Me</span>
@@ -94,15 +93,6 @@ export default function StaffDashboard() {
           </div>
           <div className="text-2xl font-bold text-slate-900">{resolvedCount}</div>
           <span className="text-[11px] text-emerald-600 font-medium">Resolution proof saved</span>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Bookings to Approve</span>
-            <CalendarCheck className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900">0</div>
-          <span className="text-[11px] text-slate-400">Pending review (Phase 6)</span>
         </div>
       </div>
 

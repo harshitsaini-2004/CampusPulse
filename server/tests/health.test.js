@@ -36,17 +36,13 @@ describe('CampusPulse Phase 1 - Server & Health API Tests', () => {
       expect(res.body).toHaveProperty('success');
       expect(res.body.data).toHaveProperty('service', 'CampusPulse API');
       expect(res.body.data).toHaveProperty('database');
-      expect(res.body.data.collectionsReady).toEqual(
-        expect.arrayContaining([
-          'User',
-          'Complaint',
-          'Equipment',
-          'Resource',
-          'Booking',
-          'Notification',
-          'SLAConfig',
-        ])
-      );
+      expect(res.body.data.collectionsReady).toEqual([
+        'User',
+        'Complaint',
+        'Equipment',
+        'Notification',
+        'SLAConfig',
+      ]);
     });
   });
 

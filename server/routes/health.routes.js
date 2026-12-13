@@ -38,8 +38,6 @@ router.get(
         'User',
         'Complaint',
         'Equipment',
-        'Resource',
-        'Booking',
         'Notification',
         'SLAConfig',
       ],

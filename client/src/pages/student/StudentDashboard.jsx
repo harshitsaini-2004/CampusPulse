@@ -6,7 +6,6 @@ import ComplaintCard from '../../components/complaints/ComplaintCard';
 import {
   FileText,
   Clock,
-  Calendar,
   QrCode,
   PlusCircle,
   CheckCircle2,
@@ -56,7 +55,7 @@ export default function StudentDashboard() {
             Welcome back, {user?.name}!
           </h1>
           <p className="text-indigo-100 text-sm max-w-xl">
-            Report maintenance issues in hostels or labs, track real-time SLA countdowns, and book campus resources.
+            Report maintenance issues in hostels or labs and track real-time SLA countdowns.
           </p>
         </div>
 
@@ -86,7 +85,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* Quick Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold uppercase tracking-wider">Reported Issues</span>
@@ -112,15 +111,6 @@ export default function StudentDashboard() {
           </div>
           <div className="text-2xl font-bold text-slate-900">{resolvedCount}</div>
           <span className="text-[11px] text-emerald-600 font-medium">Work completed</span>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Facility Bookings</span>
-            <Calendar className="w-4 h-4 text-violet-500" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900">0</div>
-          <span className="text-[11px] text-slate-400">Labs & halls (Phase 6)</span>
         </div>
       </div>
 

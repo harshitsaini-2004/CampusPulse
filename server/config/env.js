@@ -90,7 +90,7 @@ const env = {
     ? configuredCorsOrigins
     : (NODE_ENV === 'development' ? developmentCorsDefaults : []),
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/campuspulse',
-  MAIN_ADMIN_EMAIL: (process.env.MAIN_ADMIN_EMAIL || 'admin@campuspulse.edu').toLowerCase(),
+  MAIN_ADMIN_EMAIL: (process.env.MAIN_ADMIN_EMAIL || 'admin@campuspulse.edu').trim().toLowerCase(),
   MAIN_ADMIN_PASSWORD: getConfiguredValue('MAIN_ADMIN_PASSWORD', DEV_MAIN_ADMIN_PASSWORD),
   CLOUDINARY_URL: process.env.CLOUDINARY_URL || '',
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
